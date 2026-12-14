@@ -1,0 +1,3091 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#C5A06E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="2027賓果" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" />
+  <link id="pwa-manifest-link" rel="manifest" />
+  <title>2027 好友圈 3x3 目標賓果・年度＆每月計畫</title>
+  <!-- 引入 Inter 與 Noto Sans TC 手帳感字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Lucide 圖示庫 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 引入 Canvas Confetti 慶祝動畫 -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- 引入 html2canvas 供匯出賓果卡圖片 -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <!-- 引入 Firebase SDK（支援雲端資料庫即時同步） -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    window.__FIREBASE_SDK__ = {
+      initializeApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot,
+    };
+    window.dispatchEvent(new Event('firebase-sdk-ready'));
+  </script>
+
+  <script>
+    // 配置莫蘭迪溫暖手帳色票與字體
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            cream: {
+              50: '#FAF7F2',
+              100: '#F4EFE6',
+              200: '#EAE2D3',
+              300: '#D8CEBC',
+            },
+            morandi: {
+              ink: '#3F3A36',
+              muted: '#7D746D',
+              rose: '#C98A84',
+              roseLight: '#F3E3E1',
+              sage: '#8DA399',
+              sageLight: '#E4ECE8',
+              slate: '#7E94A6',
+              slateLight: '#E2E9EF',
+              ochre: '#C5A06E',
+              ochreLight: '#F4ECDF',
+              plum: '#9D889E',
+              plumLight: '#ECE6ED',
+            },
+          },
+          boxShadow: {
+            card: '0 10px 30px -10px rgba(63, 58, 54, 0.08), 0 4px 12px -4px rgba(63, 58, 54, 0.04)',
+            float: '0 18px 38px -12px rgba(63, 58, 54, 0.16)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF7F2;
+      color: #3F3A36;
+      background-image: radial-gradient(#E3DACB 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* 達成印章視覺樣式 */
+    .stamp-badge {
+      transform: rotate(-14deg);
+      border: 2.5px solid rgba(190, 68, 58, 0.88);
+      color: rgba(190, 68, 58, 0.92);
+      background: rgba(255, 250, 248, 0.88);
+      box-shadow: 0 2px 6px rgba(190, 68, 58, 0.18), inset 0 0 0 1px rgba(190, 68, 58, 0.35);
+      letter-spacing: 0.08em;
+    }
+
+    /* 縮小型達成印章（有照片時移至右下角不擋臉） */
+    .stamp-badge-mini {
+      transform: rotate(-10deg);
+      border: 2px solid rgba(255, 255, 255, 0.95);
+      color: #fff;
+      background: rgba(190, 68, 58, 0.9);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      letter-spacing: 0.05em;
+    }
+
+    /* 賓果連線高亮動畫 */
+    @keyframes linePulse {
+      0%, 100% {
+        box-shadow: 0 0 0 2px rgba(197, 160, 110, 0.85), 0 8px 20px rgba(197, 160, 110, 0.25);
+      }
+      50% {
+        box-shadow: 0 0 0 4px rgba(197, 160, 110, 0.45), 0 10px 24px rgba(197, 160, 110, 0.38);
+      }
+    }
+
+    .bingo-line-cell {
+      animation: linePulse 2.2s infinite ease-in-out;
+    }
+
+    /* 自訂捲軸美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F4EFE6;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D8CEBC;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #BEB29D;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-morandi-ochreLight selection:text-morandi-ink">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-cream-50/90 backdrop-blur-md border-b border-cream-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- 品牌與標題 -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-morandi-ochreLight border border-morandi-ochre/30 flex items-center justify-center text-morandi-ochre shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-morandi-ink">
+              2027 好友圈 3x3 目標賓果
+            </h1>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-morandi-sageLight text-morandi-ink border border-morandi-sage/30">
+              20+20 提案池・各選 4+4
+            </span>
+          </div>
+          <p id="pool-summary-text" class="text-xs text-morandi-muted hidden sm:block">
+            四人各填 5 個人＋5 團體提案，再各自挑出 4 個人＋4 團體排入外圍 8 格（中央固定 2027 新年快樂）
+          </p>
+        </div>
+      </div>
+
+      <!-- 右側視圖切換、安裝 App 與同步備份按鈕 -->
+      <div class="flex items-center gap-2">
+        <span
+          id="cloud-sync-badge"
+          class="px-2.5 py-1.5 rounded-xl bg-cream-100 text-morandi-muted border border-cream-200 text-[11px] font-bold hidden sm:inline-flex items-center gap-1.5"
+          title="雲端資料庫同步狀態"
+        >
+          <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-morandi-muted"></span>
+          <span id="cloud-sync-text">本機模式</span>
+        </span>
+
+        <button
+          id="install-app-btn"
+          type="button"
+          onclick="openInstallAppModal()"
+          class="px-3 py-2 rounded-xl bg-morandi-ochreLight hover:bg-morandi-ochre/25 text-morandi-ink border border-morandi-ochre/40 text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-1.5"
+          title="安裝成獨立 App / 加入主畫面"
+        >
+          <i data-lucide="smartphone" class="w-4 h-4 text-morandi-ochre"></i>
+          <span class="hidden md:inline">安裝 App</span>
+        </button>
+
+        <div class="inline-flex rounded-xl bg-cream-100 p-1 border border-cream-200">
+          <button
+            id="tab-personal"
+            onclick="switchView('personal')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-morandi-ink shadow-sm"
+          >
+            <i data-lucide="grid-3x3" class="w-4 h-4"></i>
+            <span>個人賓果盤</span>
+          </button>
+          <button
+            id="tab-overview"
+            onclick="switchView('overview')"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink"
+          >
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>四人戰況總覽</span>
+          </button>
+        </div>
+
+        <button
+          onclick="openSyncModal()"
+          class="px-3 py-2 rounded-xl bg-white hover:bg-cream-100 text-morandi-ink border border-cream-200 text-xs sm:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5"
+          title="同步連結與備份還原"
+        >
+          <i data-lucide="share-2" class="w-4 h-4 text-morandi-slate"></i>
+          <span class="hidden md:inline">同步 / 備份</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 四人成員切換列 -->
+  <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5">
+    <div id="member-switcher" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- 由 JavaScript 動態渲染四位成員卡片 -->
+    </div>
+  </section>
+
+  <!-- 主內容區 -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+    <!-- 視圖一：個人賓果盤與 20+20 提案挑選工作區 -->
+    <div id="view-personal" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- 左側欄位（7 欄）：階段一填寫 5 個人+5 團體 / 階段二從大池子選 4+4 -->
+      <div class="lg:col-span-7 space-y-5">
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-card border border-cream-200">
+          <!-- 階段切換頁籤 -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-cream-200">
+            <div>
+              <span id="active-member-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-cream-100 text-morandi-ink">
+                正在編輯：成員 1
+              </span>
+              <h2 id="workflow-heading" class="text-lg font-bold text-morandi-ink mt-1.5">
+                階段一：填寫我的 5 團體＋5 個人提案
+              </h2>
+            </div>
+
+            <div class="inline-flex rounded-xl bg-cream-100 p-1 border border-cream-200 self-start">
+              <button
+                id="stage-btn-propose"
+                onclick="switchWorkflowStage('propose')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-white text-morandi-ink shadow-sm"
+              >
+                <span>1. 填寫提案 (5+5)</span>
+              </button>
+              <button
+                id="stage-btn-select"
+                onclick="switchWorkflowStage('select')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 text-morandi-muted hover:text-morandi-ink"
+              >
+                <span>2. 選入賓果 (4+4)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 階段一內容：填寫 5 團體 + 5 個人計畫 -->
+          <div id="stage-propose-panel" class="pt-5 space-y-6">
+            <!-- 5 個團體計畫提案 -->
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                <label class="text-sm font-bold text-morandi-ink flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-morandi-sage inline-block"></span>
+                  我的 5 個團體年度計畫提案
+                  <span class="text-xs font-normal text-morandi-muted">（四人合計共 20 項進入團體池）</span>
+                </label>
+                <button
+                  type="button"
+                  onclick="fillSampleMemberGroupProposals()"
+                  class="text-xs font-semibold text-morandi-slate hover:underline flex items-center gap-1"
+                >
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                  <span>填入團體靈感</span>
+                </button>
+              </div>
+              <div id="group-proposals-inputs" class="space-y-2">
+                <!-- 動態產生 5 欄團體提案輸入框 -->
+              </div>
+            </div>
+
+            <!-- 5 個個人年度計畫提案 -->
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                <label class="text-sm font-bold text-morandi-ink flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-morandi-ochre inline-block"></span>
+                  我的 5 個個人年度計畫
+                  <span class="text-xs font-normal text-morandi-muted">（四人合計共 20 項，可挑自己的或參考夥伴）</span>
+                </label>
+                <button
+                  type="button"
+                  onclick="fillSampleMemberPersonalProposals()"
+                  class="text-xs font-semibold text-morandi-slate hover:underline flex items-center gap-1"
+                >
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                  <span>填入個人靈感</span>
+                </button>
+              </div>
+              <div id="personal-proposals-inputs" class="space-y-2">
+                <!-- 動態產生 5 欄個人提案輸入框 -->
+              </div>
+            </div>
+
+            <!-- 底部操作列：前往階段二挑選 4+4 -->
+            <div class="pt-3 border-t border-cream-200 flex flex-wrap items-center justify-between gap-3">
+              <p id="propose-status-hint" class="text-xs text-morandi-muted">
+                填好後可前往「2. 選入賓果 (4+4)」，從池中挑選 4 個團體＋4 個個人放入外圍 8 格。
+              </p>
+              <button
+                type="button"
+                onclick="switchWorkflowStage('select')"
+                class="px-4 py-2.5 rounded-xl bg-morandi-ink hover:bg-morandi-ink/90 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-1.5"
+              >
+                <span>下一步：挑選 4+4 排入賓果</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 階段二內容：從團體池選 4 個 + 個人池選 4 個 -->
+          <div id="stage-select-panel" class="pt-5 space-y-6 hidden">
+            <!-- 快捷抽籤與清空列 -->
+            <div class="p-3.5 rounded-2xl bg-cream-50 border border-cream-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-morandi-muted">
+                中央固定為 <b class="text-morandi-ink">「2027新年快樂」</b>，外圍 8 格請選 <b class="text-morandi-ink">4 個團體 + 4 個個人</b>。
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onclick="randomPickFourAndFour()"
+                  class="px-3 py-1.5 rounded-xl bg-morandi-ochreLight hover:bg-morandi-ochre/25 text-morandi-ink border border-morandi-ochre/30 text-xs font-bold transition-all flex items-center gap-1"
+                >
+                  <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                  <span>隨機各抽 4 個</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="clearBoard()"
+                  class="px-3 py-1.5 rounded-xl bg-white hover:bg-morandi-roseLight text-morandi-rose border border-cream-200 text-xs font-bold transition-all flex items-center gap-1"
+                >
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>清空外圍</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 區塊 A：團體計畫大池子（選 4 個） -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 class="text-sm font-bold text-morandi-ink flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-morandi-sage inline-block"></span>
+                  <span>團體計畫池（選 4 個）</span>
+                  <span id="selected-group-quota" class="text-xs px-2 py-0.5 rounded-full bg-morandi-sageLight text-morandi-ink font-bold">
+                    已選 0 / 4
+                  </span>
+                </h3>
+                <span id="group-pool-count-badge" class="text-xs text-morandi-muted">
+                  共 0 / 20 項提案
+                </span>
+              </div>
+
+              <!-- 提案人篩選列 -->
+              <div id="group-filter-bar" class="flex items-center gap-1.5 flex-wrap">
+                <!-- 動態產生「全部」與四位成員篩選鈕 -->
+              </div>
+
+              <div id="group-pool-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                <!-- 動態渲染團體提案池卡片 -->
+              </div>
+            </div>
+
+            <!-- 區塊 B：個人計畫選擇（選 4 個） -->
+            <div class="space-y-2.5 pt-2 border-t border-cream-200">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 class="text-sm font-bold text-morandi-ink flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-morandi-ochre inline-block"></span>
+                  <span id="personal-pool-title">我的個人計畫（選 4 個）</span>
+                  <span id="selected-personal-quota" class="text-xs px-2 py-0.5 rounded-full bg-morandi-ochreLight text-morandi-ink font-bold">
+                    已選 0 / 4
+                  </span>
+                </h3>
+
+                <button
+                  type="button"
+                  id="toggle-all-personal-btn"
+                  onclick="togglePersonalPoolScope()"
+                  class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 text-morandi-ink transition-colors"
+                >
+                  查看全部 20 項個人計畫
+                </button>
+              </div>
+
+              <div id="personal-pool-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                <!-- 動態渲染個人計畫卡片 -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側欄位（5 欄）：3x3 賓果盤、打卡加照片、連線統計與圖片匯出 -->
+      <div class="lg:col-span-5 space-y-4">
+        <!-- 模式切換列：排盤編輯模式 vs 打卡連線模式 -->
+        <div class="bg-white rounded-2xl p-3 shadow-card border border-cream-200 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-morandi-muted pl-1">賓果盤操作模式</span>
+          <div class="inline-flex rounded-xl bg-cream-100 p-1 border border-cream-200">
+            <button
+              id="mode-edit-btn"
+              onclick="setBoardMode('edit')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-white text-morandi-ink shadow-sm"
+            >
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+              <span>排盤編輯</span>
+            </button>
+            <button
+              id="mode-checkin-btn"
+              onclick="setBoardMode('checkin')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink"
+            >
+              <i data-lucide="stamp" class="w-3.5 h-3.5"></i>
+              <span>打卡連線</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 模式提示橫幅 -->
+        <div id="mode-helper-banner" class="px-4 py-2.5 rounded-2xl bg-cream-100/90 border border-cream-200 text-xs text-morandi-muted flex items-center justify-between gap-2">
+          <span>💡 <b>排盤模式：</b>中間已固定「2027新年快樂」✨，請選<b>團體 4 個 + 個人 4 個</b>填入外圍 8 格。</span>
+          <span id="outer-slot-counter" class="shrink-0 font-bold text-morandi-ink">外圍 0/8 格</span>
+        </div>
+
+        <!-- 隱藏的快速加入達成照片檔案輸入框（供打卡模式下直接點「+ 照片 / 換照」使用） -->
+        <input id="quick-checkin-photo-input" type="file" accept="image/*" class="hidden" onchange="handleQuickCellPhotoUpload(event)" />
+
+        <!-- 賓果卡擷取主體（含大頭貼、抬頭與 3x3 格子） -->
+        <div id="bingo-capture-area" class="bg-white rounded-3xl p-5 sm:p-6 shadow-card border border-cream-200 space-y-4">
+          <!-- 賓果卡抬頭 -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="board-member-avatar" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border border-cream-200 overflow-hidden bg-cream-100">
+                <!-- 動態渲染成員頭像或自訂大頭貼 -->
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="board-member-name" class="text-base sm:text-lg font-bold text-morandi-ink truncate">成員 1</h3>
+                  <span id="board-keyword-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-morandi-ochreLight text-morandi-ink">
+                    2027 躍
+                  </span>
+                </div>
+                <p class="text-xs text-morandi-muted truncate">2027 年度 3×3 目標賓果卡</p>
+              </div>
+            </div>
+
+            <!-- 連線數與完成格數徽章 -->
+            <div class="text-right shrink-0">
+              <div id="board-lines-badge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-morandi-ochreLight text-morandi-ink text-xs font-bold border border-morandi-ochre/30">
+                <i data-lucide="award" class="w-3.5 h-3.5 text-morandi-ochre"></i>
+                <span>0 條連線</span>
+              </div>
+              <p id="board-progress-text" class="text-[11px] text-morandi-muted mt-1">
+                已完成 1 / 9 格
+              </p>
+            </div>
+          </div>
+
+          <!-- 3x3 賓果九宮格 -->
+          <div id="bingo-grid" class="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <!-- 由 JavaScript 動態渲染 9 格 -->
+          </div>
+
+          <!-- 賓果卡底部小字 -->
+          <div class="pt-1 flex items-center justify-between text-[11px] text-morandi-muted">
+            <span>中央「2027新年快樂」固定祝福格</span>
+            <span>2027 好友圈計畫</span>
+          </div>
+        </div>
+
+        <!-- 匯出賓果卡圖片按鈕 -->
+        <button
+          type="button"
+          onclick="downloadBingoImage()"
+          class="w-full py-3 px-4 rounded-2xl bg-cream-100 hover:bg-cream-200 text-morandi-ink border border-cream-300 text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center gap-2"
+        >
+          <i data-lucide="image-down" class="w-4 h-4 text-morandi-ink"></i>
+          <span>下載賓果卡圖片（含大頭貼與達成照）</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 視圖二：四人戰況總覽與團體提案人氣榜 -->
+    <div id="view-overview" class="hidden space-y-6">
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-card border border-cream-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-morandi-ink">四人 2027 賓果戰況總覽</h2>
+            <p class="text-xs sm:text-sm text-morandi-muted mt-0.5">
+              點擊任一成員卡片即可切換到他的賓果盤進行排盤、打卡或上傳達成紀念照。
+            </p>
+          </div>
+          <span id="overview-pool-stats" class="text-xs font-bold px-3 py-1.5 rounded-full bg-cream-100 text-morandi-ink border border-cream-200">
+            提案池：個人 0/20 ・ 團體 0/20
+          </span>
+        </div>
+
+        <div id="overview-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- 動態渲染四人總覽卡片 -->
+        </div>
+      </div>
+
+      <!-- 團體 20 項提案入選人氣統計 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-card border border-cream-200">
+        <h3 class="text-base sm:text-lg font-bold text-morandi-ink mb-1">團體計畫池入選人氣榜</h3>
+        <p class="text-xs text-morandi-muted mb-4">看看哪幾個團體年度目標被大家選進 3x3 賓果格的次數最多！</p>
+        <div id="group-popularity-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- 動態渲染團體提案人氣排行 -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 彈窗 1：自訂成員資料與大頭貼上傳 -->
+  <div id="member-edit-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-float border border-cream-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-morandi-ink">自訂成員資料與大頭貼</h3>
+        <button type="button" onclick="closeMemberEditModal()" class="p-1.5 rounded-xl hover:bg-cream-100 text-morandi-muted">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- 大頭貼預覽與上傳 -->
+      <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-cream-50 border border-cream-200">
+        <div id="edit-avatar-preview" class="w-16 h-16 rounded-2xl bg-white border border-cream-200 flex items-center justify-center text-3xl overflow-hidden shrink-0">
+          <!-- 動態預覽 -->
+        </div>
+        <div class="space-y-2 flex-1">
+          <input id="member-avatar-file-input" type="file" accept="image/*" class="hidden" onchange="handleMemberAvatarUpload(event)" />
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onclick="document.getElementById('member-avatar-file-input').click()"
+              class="px-3 py-1.5 rounded-xl bg-morandi-ink text-white text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1"
+            >
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>上傳大頭照</span>
+            </button>
+            <button
+              type="button"
+              onclick="clearCustomAvatar()"
+              class="px-3 py-1.5 rounded-xl bg-white text-morandi-muted border border-cream-200 text-xs font-semibold hover:text-morandi-ink"
+            >
+              改用表情符號
+            </button>
+          </div>
+          <p class="text-[11px] text-morandi-muted">支援手機相簿或電腦圖片，自動裁切成圓形大頭貼。</p>
+        </div>
+      </div>
+
+      <!-- 暱稱與年度關鍵字 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-morandi-ink mb-1">成員暱稱</label>
+          <input id="edit-member-name" type="text" maxlength="14" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-sm focus:outline-none focus:border-morandi-ochre" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-morandi-ink mb-1">2027 關鍵字</label>
+          <input id="edit-member-keyword" type="text" maxlength="6" placeholder="例如：躍" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-sm focus:outline-none focus:border-morandi-ochre" />
+        </div>
+      </div>
+
+      <!-- 表情符號與莫蘭迪色票 -->
+      <div>
+        <label class="block text-xs font-bold text-morandi-ink mb-1.5">備用動物頭像</label>
+        <div id="emoji-picker-grid" class="flex items-center gap-1.5 flex-wrap">
+          <!-- 動態產生表情符號 -->
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-morandi-ink mb-1.5">代表色系</label>
+        <div id="theme-picker-grid" class="flex items-center gap-2 flex-wrap">
+          <!-- 動態產生色票 -->
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="closeMemberEditModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-morandi-ink text-xs font-bold">
+          取消
+        </button>
+        <button type="button" onclick="saveMemberEditModal()" class="px-4 py-2 rounded-xl bg-morandi-ink text-white text-xs font-bold">
+          儲存設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 2：目標打卡、達成照片與回憶小語 -->
+  <div id="checkin-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-float border border-cream-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-morandi-ink">目標打卡與達成紀念照</h3>
+        <button type="button" onclick="closeCheckinModal()" class="p-1.5 rounded-xl hover:bg-cream-100 text-morandi-muted">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-cream-50 border border-cream-200">
+        <span id="checkin-goal-type" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-morandi-sageLight text-morandi-ink">
+          團體計畫
+        </span>
+        <p id="checkin-goal-text" class="text-sm font-bold text-morandi-ink mt-1.5"></p>
+      </div>
+
+      <!-- 達成狀態切換 -->
+      <div class="flex items-center justify-between p-3 rounded-2xl border border-cream-200">
+        <div>
+          <p class="text-xs font-bold text-morandi-ink">達成狀態</p>
+          <p id="checkin-status-desc" class="text-[11px] text-morandi-muted">尚未蓋章打卡</p>
+        </div>
+        <button
+          type="button"
+          id="checkin-toggle-btn"
+          onclick="toggleTempCheckinCompleted()"
+          class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-cream-100 text-morandi-ink border border-cream-200"
+        >
+          標記為已達成
+        </button>
+      </div>
+
+      <!-- 達成照片上傳區 -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-morandi-ink">達成紀念照片（選填）</label>
+          <div class="flex items-center gap-2">
+            <input id="checkin-photo-input" type="file" accept="image/*" class="hidden" onchange="handleModalCheckinPhotoUpload(event)" />
+            <button
+              type="button"
+              onclick="document.getElementById('checkin-photo-input').click()"
+              class="text-xs font-bold text-morandi-slate hover:underline flex items-center gap-1"
+            >
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span id="checkin-photo-btn-label">加入 / 更換照片</span>
+            </button>
+            <button
+              type="button"
+              id="checkin-remove-photo-btn"
+              onclick="removeTempCheckinPhoto()"
+              class="hidden text-xs font-semibold text-morandi-rose hover:underline"
+            >
+              移除照片
+            </button>
+          </div>
+        </div>
+
+        <div id="checkin-photo-preview-box" class="rounded-2xl border border-dashed border-cream-300 bg-cream-50/70 p-3 text-center">
+          <p class="text-xs text-morandi-muted">尚未加入達成照片，點上方「加入 / 更換照片」即可放上合照或紀念照。</p>
+        </div>
+      </div>
+
+      <!-- 回憶小語 -->
+      <div>
+        <label class="block text-xs font-bold text-morandi-ink mb-1">達成日期或回憶小語（選填）</label>
+        <input
+          id="checkin-note-input"
+          type="text"
+          maxlength="40"
+          placeholder="例如：2027/05/12 一起登頂成功！"
+          class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-sm focus:outline-none focus:border-morandi-ochre"
+        />
+      </div>
+
+      <div class="pt-2 flex justify-end gap-2">
+        <button type="button" onclick="closeCheckinModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-morandi-ink text-xs font-bold">
+          取消
+        </button>
+        <button type="button" onclick="saveCheckinModal()" class="px-4 py-2 rounded-xl bg-morandi-ink text-white text-xs font-bold">
+          儲存打卡紀錄
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 3：同步網址與 JSON 備份還原 -->
+  <div id="sync-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-float border border-cream-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-morandi-ink">同步連結與 JSON 備份還原</h3>
+        <button type="button" onclick="closeSyncModal()" class="p-1.5 rounded-xl hover:bg-cream-100 text-morandi-muted">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="block text-xs font-bold text-morandi-ink">專屬同步網址（分享給男友與朋友接力填寫）</label>
+          <span id="cloud-room-label" class="text-[11px] font-bold text-morandi-sage"></span>
+        </div>
+        <div class="flex gap-2">
+          <input id="sync-url-output" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs text-morandi-muted" />
+          <button type="button" onclick="copySyncUrl()" class="px-3.5 py-2 rounded-xl bg-morandi-ink text-white text-xs font-bold shrink-0">
+            複製網址
+          </button>
+        </div>
+        <p class="text-[11px] text-morandi-muted">若已上傳較多照片導致網址過長，建議使用下方「匯出 JSON 檔」傳給夥伴還原。</p>
+      </div>
+
+      <!-- 雲端資料庫連線設定（支援 Firestore 自動同步） -->
+      <div class="pt-3 border-t border-cream-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <label class="block text-xs font-bold text-morandi-ink">雲端資料庫連線（多人即時同步不遺失）</label>
+          <button type="button" onclick="connectCloudDatabase()" class="px-3 py-1 rounded-lg bg-morandi-ochre text-white text-xs font-bold">
+            儲存並連線雲端
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            id="cloud-room-input"
+            type="text"
+            maxlength="32"
+            placeholder="房間代號（例如：2027-us-friends）"
+            class="px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs text-morandi-ink focus:outline-none focus:border-morandi-ochre"
+          />
+          <input
+            id="cloud-config-input"
+            type="text"
+            placeholder='Firebase 設定 JSON 或 apiKey/projectId/appId'
+            class="px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs text-morandi-ink focus:outline-none focus:border-morandi-ochre"
+          />
+        </div>
+        <p class="text-[11px] text-morandi-muted leading-relaxed">
+          四個人填入相同的「房間代號」與 Firebase 設定後，新增提案、選 4+4 與打卡照片都會自動同步到雲端；未設定時則自動使用本機儲存與同步網址。
+        </p>
+      </div>
+
+      <div class="pt-3 border-t border-cream-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="exportJsonBackup()" class="px-3.5 py-2 rounded-xl bg-morandi-sageLight text-morandi-ink text-xs font-bold">
+            匯出完整 JSON
+          </button>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" onchange="importJsonBackup(event)" />
+          <button type="button" onclick="document.getElementById('import-json-input').click()" class="px-3.5 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-morandi-ink text-xs font-bold">
+            匯入還原 JSON
+          </button>
+        </div>
+        <button type="button" onclick="resetAllDemoData()" class="text-xs font-semibold text-morandi-rose hover:underline">
+          重設預設資料
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 4：安裝成獨立 App / 加入主畫面引導 -->
+  <div id="install-app-modal" class="fixed inset-0 z-50 hidden bg-black/40 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-float border border-cream-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="install-modal-icon" class="w-11 h-11 rounded-2xl overflow-hidden border border-cream-200 bg-morandi-ochreLight shrink-0"></div>
+          <div>
+            <h3 class="text-base font-bold text-morandi-ink">安裝成 2027 賓果獨立 App</h3>
+            <p class="text-[11px] text-morandi-muted">全螢幕開啟、隱藏網址列，隨時打卡</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeInstallAppModal()" class="p-1.5 rounded-xl hover:bg-cream-100 text-morandi-muted">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="install-native-action-box" class="hidden p-3.5 rounded-2xl bg-morandi-ochreLight/60 border border-morandi-ochre/30 space-y-2">
+        <p class="text-xs font-bold text-morandi-ink">偵測到你的瀏覽器支援一鍵安裝！</p>
+        <button
+          type="button"
+          onclick="triggerNativeInstallPrompt()"
+          class="w-full py-2.5 px-4 rounded-xl bg-morandi-ink hover:opacity-90 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+        >
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>立即安裝到裝置</span>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs text-morandi-muted leading-relaxed">
+        <div class="p-3 rounded-2xl bg-cream-50 border border-cream-200">
+          <p class="font-bold text-morandi-ink mb-1">📱 iPhone / iPad（Safari）</p>
+          <p>點選底部或右上角的 <b class="text-morandi-ink">「分享」</b> 圖示 → 往下滑選擇 <b class="text-morandi-ink">「加入主畫面」</b> → 按右上角「新增」，桌面就會出現專屬 App 圖示。</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-cream-50 border border-cream-200">
+          <p class="font-bold text-morandi-ink mb-1">🤖 Android（Chrome）</p>
+          <p>點選右上角 <b class="text-morandi-ink">「⋮」</b> 選單 → 選擇 <b class="text-morandi-ink">「安裝應用程式」</b> 或 <b class="text-morandi-ink">「加到主畫面」</b>。</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-cream-50 border border-cream-200">
+          <p class="font-bold text-morandi-ink mb-1">💻 電腦（Chrome / Edge）</p>
+          <p>點選網址列右側的 <b class="text-morandi-ink">「安裝」</b> 圖示或右上角選單 → 「投射、儲存與分享」→「將此分頁安裝為應用程式」。</p>
+        </div>
+      </div>
+
+      <div class="pt-1 flex justify-end">
+        <button type="button" onclick="closeInstallAppModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-morandi-ink text-xs font-bold">
+          我知道了
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示吐司（取代 alert） -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // ==================== 1. 常數與預設資料設定 ====================
+    const STORAGE_KEY = 'bingo_2027_friends_v2';
+    const CLOUD_SETTINGS_KEY = 'bingo_2027_cloud_settings_v1';
+    const CENTER_CELL_INDEX = 4; // 3x3 正中央固定為「2027新年快樂」
+    const OUTER_CELL_INDICES = [0, 1, 2, 3, 5, 6, 7, 8];
+
+    // 3x3 賓果所有 8 條連線組合
+    const WINNING_LINES = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8], // 橫列
+      [0, 3, 6], [1, 4, 7], [2, 5, 8], // 直行
+      [0, 4, 8], [2, 4, 6],            // 對角線
+    ];
+
+    const EMOJI_CHOICES = ['🦊', '🐻', '🐰', '🐱', '🐼', '🐨', '🦦', '🐧', '🌟', '🍀'];
+
+    const THEME_PALETTES = {
+      rose: {
+        name: '乾燥玫瑰',
+        swatch: '#C98A84',
+        softBg: 'bg-morandi-roseLight',
+        border: 'border-morandi-rose/40',
+        activeRing: 'ring-2 ring-morandi-rose',
+        tagBg: 'bg-morandi-rose/15 text-morandi-ink',
+      },
+      sage: {
+        name: '鼠尾草綠',
+        swatch: '#8DA399',
+        softBg: 'bg-morandi-sageLight',
+        border: 'border-morandi-sage/40',
+        activeRing: 'ring-2 ring-morandi-sage',
+        tagBg: 'bg-morandi-sage/20 text-morandi-ink',
+      },
+      slate: {
+        name: '霧霾藍',
+        swatch: '#7E94A6',
+        softBg: 'bg-morandi-slateLight',
+        border: 'border-morandi-slate/40',
+        activeRing: 'ring-2 ring-morandi-slate',
+        tagBg: 'bg-morandi-slate/20 text-morandi-ink',
+      },
+      ochre: {
+        name: '暖薑黃',
+        swatch: '#C5A06E',
+        softBg: 'bg-morandi-ochreLight',
+        border: 'border-morandi-ochre/40',
+        activeRing: 'ring-2 ring-morandi-ochre',
+        tagBg: 'bg-morandi-ochre/20 text-morandi-ink',
+      },
+    };
+
+    const SAMPLE_GROUP_IDEAS = [
+      '一起去一趟海外或離島自由行',
+      '完成一場兩天一夜露營或山屋健行',
+      '每季找一家沒吃過的高評價餐廳聚餐',
+      '一起挑戰手作陶藝、烘焙或料理課',
+      '拍一組 2027 好友與情侶紀念合照',
+    ];
+
+    const SAMPLE_PERSONAL_IDEAS = [
+      '每週固定運動 3 次並維持體態',
+      '閱讀 12 本書並寫下重點筆記',
+      '達成年度儲蓄與理財目標',
+      '學會一項新技能或考取實用證照',
+      '每個月安排一次專屬 Me Time 放鬆日',
+    ];
+
+    // 建立固定的「2027新年快樂」中央格物件
+    function createCenterFreeCell() {
+      return {
+        id: 'center-2027-happy-new-year',
+        text: '2027新年快樂',
+        type: 'free',
+        proposerId: null,
+        completed: true, // 中央祝福格預設即為已達成
+        photo: '',
+        note: '2027 一起閃閃發光！',
+      };
+    }
+
+    function createEmptyBoard() {
+      return Array.from({ length: 9 }, (_, idx) => {
+        if (idx === CENTER_CELL_INDEX) {
+          return createCenterFreeCell();
+        }
+        return null;
+      });
+    }
+
+    function createDefaultState() {
+      const initialMembers = [
+        {
+          id: 'm1',
+          name: '我',
+          emoji: '🦊',
+          avatarPhoto: '',
+          keyword: '躍',
+          theme: 'rose',
+          groupProposals: ['', '', '', '', ''],
+          personalProposals: ['', '', '', '', ''],
+          board: createEmptyBoard(),
+        },
+        {
+          id: 'm2',
+          name: '男友',
+          emoji: '🐻',
+          avatarPhoto: '',
+          keyword: '穩',
+          theme: 'slate',
+          groupProposals: ['', '', '', '', ''],
+          personalProposals: ['', '', '', '', ''],
+          board: createEmptyBoard(),
+        },
+        {
+          id: 'm3',
+          name: '好友 A',
+          emoji: '🐰',
+          avatarPhoto: '',
+          keyword: '享',
+          theme: 'sage',
+          groupProposals: ['', '', '', '', ''],
+          personalProposals: ['', '', '', '', ''],
+          board: createEmptyBoard(),
+        },
+        {
+          id: 'm4',
+          name: '好友 B',
+          emoji: '🐱',
+          avatarPhoto: '',
+          keyword: '破',
+          theme: 'ochre',
+          groupProposals: ['', '', '', '', ''],
+          personalProposals: ['', '', '', '', ''],
+          board: createEmptyBoard(),
+        },
+      ];
+
+      return {
+        members: initialMembers,
+        currentMemberIndex: 0,
+        activeView: 'personal',         // 'personal' | 'overview'
+        workflowStage: 'propose',       // 'propose' | 'select'
+        boardMode: 'edit',              // 'edit' | 'checkin'
+        groupFilter: 'all',             // 'all' | memberId
+        showAllPersonalPool: false,     // false = 只看自己的 5 項個人計畫, true = 查看全部 20 項
+      };
+    }
+
+    // ==================== 2. 狀態管理與持久化 ====================
+    let appState = createDefaultState();
+    let selectedSwapCellIdx = null;
+    let lastCelebratedLinesByMember = {};
+
+    // 編輯成員彈窗暫存狀態
+    let editingMemberIdx = 0;
+    let tempEmoji = '🦊';
+    let tempAvatarPhoto = '';
+    let tempTheme = 'rose';
+
+    // 打卡與照片彈窗暫存狀態
+    let checkinCellIdx = null;
+    let tempCheckinCompleted = false;
+    let tempCheckinPhoto = '';
+    let quickPhotoTargetCellIdx = null;
+
+    // PWA 獨立 App 安裝提示狀態
+    let deferredInstallPrompt = null;
+
+    // 雲端資料庫同步狀態
+    let cloudSettings = {
+      roomId: 'room-2027-friends',
+      firebaseConfigJson: '',
+    };
+    let cloudDb = null;
+    let cloudUser = null;
+    let cloudUnsubscribe = null;
+    let cloudSaveTimer = null;
+    let isApplyingRemoteCloudState = false;
+    let cloudStatusState = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
+
+    function updateCloudStatusBadge(status, detailText = '') {
+      cloudStatusState = status;
+      const dot = document.getElementById('cloud-sync-dot');
+      const text = document.getElementById('cloud-sync-text');
+      const badge = document.getElementById('cloud-sync-badge');
+      const roomLabel = document.getElementById('cloud-room-label');
+
+      if (roomLabel) {
+        roomLabel.textContent = status === 'synced' ? `雲端房間：${cloudSettings.roomId}` : '';
+      }
+      if (!dot || !text || !badge) return;
+
+      if (status === 'synced') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+        text.textContent = detailText || `雲端已同步 (${cloudSettings.roomId})`;
+        badge.className = 'px-2.5 py-1.5 rounded-xl bg-morandi-sageLight/80 text-morandi-ink border border-morandi-sage/40 text-[11px] font-bold hidden sm:inline-flex items-center gap-1.5';
+      } else if (status === 'connecting') {
+        dot.className = 'w-2 h-2 rounded-full bg-morandi-ochre animate-pulse';
+        text.textContent = detailText || '雲端連線中...';
+        badge.className = 'px-2.5 py-1.5 rounded-xl bg-morandi-ochreLight text-morandi-ink border border-morandi-ochre/40 text-[11px] font-bold hidden sm:inline-flex items-center gap-1.5';
+      } else if (status === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+        text.textContent = detailText || '雲端離線改用本機';
+        badge.className = 'px-2.5 py-1.5 rounded-xl bg-morandi-roseLight text-morandi-ink border border-morandi-rose/40 text-[11px] font-bold hidden sm:inline-flex items-center gap-1.5';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-morandi-muted';
+        text.textContent = detailText || '本機模式';
+        badge.className = 'px-2.5 py-1.5 rounded-xl bg-cream-100 text-morandi-muted border border-cream-200 text-[11px] font-bold hidden sm:inline-flex items-center gap-1.5';
+      }
+    }
+
+    function loadCloudSettings() {
+      try {
+        const saved = localStorage.getItem(CLOUD_SETTINGS_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          cloudSettings = {
+            roomId: typeof parsed.roomId === 'string' && parsed.roomId.trim()
+              ? parsed.roomId.trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32)
+              : 'room-2027-friends',
+            firebaseConfigJson: typeof parsed.firebaseConfigJson === 'string' ? parsed.firebaseConfigJson.trim() : '',
+          };
+        }
+      } catch (_) {
+        // 忽略本機設定讀取錯誤
+      }
+
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        if (!cloudSettings.firebaseConfigJson) {
+          cloudSettings.firebaseConfigJson = typeof __firebase_config === 'string'
+            ? __firebase_config
+            : JSON.stringify(__firebase_config);
+        }
+      }
+      if (typeof __app_id !== 'undefined' && __app_id && cloudSettings.roomId === 'room-2027-friends') {
+        cloudSettings.roomId = String(__app_id).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32) || 'room-2027-friends';
+      }
+    }
+
+    function parseFirebaseConfigInput(rawInput) {
+      if (!rawInput) return null;
+      const trimmed = rawInput.trim();
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object' && parsed.projectId) {
+          return parsed;
+        }
+      } catch (_) {
+        // 若非純 JSON，嘗試擷取花括號內的物件內容
+        const match = trimmed.match(/\{[\s\S]*\}/);
+        if (match) {
+          try {
+            const normalized = match[0]
+              .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+              .replace(/'/g, '"');
+            const obj = JSON.parse(normalized);
+            if (obj && obj.projectId) return obj;
+          } catch (_) {
+            // 解析失敗
+          }
+        }
+      }
+      return null;
+    }
+
+    async function initCloudSync() {
+      loadCloudSettings();
+      const sdk = window.__FIREBASE_SDK__;
+      if (!sdk) return;
+
+      const envConfig = typeof __firebase_config !== 'undefined' && __firebase_config
+        ? (typeof __firebase_config === 'string' ? parseFirebaseConfigInput(__firebase_config) : __firebase_config)
+        : null;
+      const userConfig = parseFirebaseConfigInput(cloudSettings.firebaseConfigJson);
+      const activeConfig = userConfig || envConfig;
+
+      if (!activeConfig || !activeConfig.projectId) {
+        updateCloudStatusBadge('local');
+        return;
+      }
+
+      try {
+        updateCloudStatusBadge('connecting', '雲端連線中...');
+        if (typeof cloudUnsubscribe === 'function') {
+          cloudUnsubscribe();
+          cloudUnsubscribe = null;
+        }
+
+        const appId = activeConfig.projectId;
+        const appInstance = sdk.initializeApp(activeConfig, `bingo2027_${appId}_${cloudSettings.roomId}`);
+        const authInstance = sdk.getAuth(appInstance);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await sdk.signInWithCustomToken(authInstance, __initial_auth_token);
+        } else {
+          await sdk.signInAnonymously(authInstance);
+        }
+
+        cloudUser = authInstance.currentUser;
+        if (!cloudUser) {
+          updateCloudStatusBadge('error', '雲端驗證失敗');
+          return;
+        }
+
+        cloudDb = sdk.getFirestore(appInstance);
+        const docRef = sdk.doc(cloudDb, 'artifacts', appId, 'public', 'data', 'bingo2027_rooms', cloudSettings.roomId);
+
+        const snap = await sdk.getDoc(docRef);
+        if (snap.exists() && snap.data()?.state) {
+          isApplyingRemoteCloudState = true;
+          appState = normalizeState(snap.data().state);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          } catch (_) {
+            // 忽略本機配額限制
+          }
+          isApplyingRemoteCloudState = false;
+          renderAll();
+        } else {
+          await sdk.setDoc(docRef, {
+            roomId: cloudSettings.roomId,
+            updatedAt: Date.now(),
+            updatedBy: cloudUser.uid,
+            state: appState,
+          });
+        }
+
+        updateCloudStatusBadge('synced', `雲端同步中 (${cloudSettings.roomId})`);
+
+        cloudUnsubscribe = sdk.onSnapshot(
+          docRef,
+          (snapshot) => {
+            if (!snapshot.exists()) return;
+            const remoteData = snapshot.data();
+            if (!remoteData || !remoteData.state) return;
+            if (remoteData.updatedBy === cloudUser.uid) return;
+
+            isApplyingRemoteCloudState = true;
+            appState = normalizeState(remoteData.state);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (_) {
+              // 忽略本機配額限制
+            }
+            isApplyingRemoteCloudState = false;
+            renderAll();
+            showToast('☁️ 已收到夥伴的雲端最新進度！');
+          },
+          () => {
+            updateCloudStatusBadge('error', '雲端監聽中斷');
+          }
+        );
+      } catch (_) {
+        updateCloudStatusBadge('error', '雲端連線失敗（改用本機）');
+      }
+    }
+
+    function scheduleCloudSave() {
+      if (isApplyingRemoteCloudState) return;
+      const sdk = window.__FIREBASE_SDK__;
+      if (!sdk || !cloudDb || !cloudUser) return;
+
+      if (cloudSaveTimer) {
+        clearTimeout(cloudSaveTimer);
+      }
+
+      updateCloudStatusBadge('connecting', '雲端儲存中...');
+      cloudSaveTimer = setTimeout(async () => {
+        try {
+          const userConfig = parseFirebaseConfigInput(cloudSettings.firebaseConfigJson);
+          const envConfig = typeof __firebase_config !== 'undefined' && __firebase_config
+            ? (typeof __firebase_config === 'string' ? parseFirebaseConfigInput(__firebase_config) : __firebase_config)
+            : null;
+          const activeConfig = userConfig || envConfig;
+          if (!activeConfig || !activeConfig.projectId) return;
+
+          const docRef = sdk.doc(
+            cloudDb,
+            'artifacts',
+            activeConfig.projectId,
+            'public',
+            'data',
+            'bingo2027_rooms',
+            cloudSettings.roomId
+          );
+
+          await sdk.setDoc(docRef, {
+            roomId: cloudSettings.roomId,
+            updatedAt: Date.now(),
+            updatedBy: cloudUser.uid,
+            state: appState,
+          });
+          updateCloudStatusBadge('synced', `雲端已同步 (${cloudSettings.roomId})`);
+        } catch (_) {
+          updateCloudStatusBadge('error', '雲端寫入失敗（已存本機）');
+        }
+      }, 450);
+    }
+
+    async function connectCloudDatabase() {
+      const roomInput = document.getElementById('cloud-room-input');
+      const configInput = document.getElementById('cloud-config-input');
+      const rawRoom = (roomInput?.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32);
+      const rawConfig = (configInput?.value || '').trim();
+
+      cloudSettings = {
+        roomId: rawRoom || 'room-2027-friends',
+        firebaseConfigJson: rawConfig,
+      };
+
+      try {
+        localStorage.setItem(CLOUD_SETTINGS_KEY, JSON.stringify(cloudSettings));
+      } catch (_) {
+        // 忽略儲存錯誤
+      }
+
+      if (rawConfig && !parseFirebaseConfigInput(rawConfig)) {
+        showToast('⚠️ Firebase 設定格式無法辨識，請貼上含 projectId 的設定物件');
+        return;
+      }
+
+      await initCloudSync();
+      if (cloudStatusState === 'synced') {
+        scheduleCloudSave();
+        showToast(`☁️ 已連線雲端房間「${cloudSettings.roomId}」`);
+      }
+    }
+
+    // 動態產生專屬 App 圖示 Data URL（192x192 / 512x512）
+    function generateAppIconDataUrl(size = 512) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const r = Math.round(size * 0.22);
+
+        // 背景溫暖手帳底色
+        ctx.fillStyle = '#FAF7F2';
+        ctx.beginPath();
+        ctx.roundRect(0, 0, size, size, r);
+        ctx.fill();
+
+        // 外框暖薑黃邊框
+        ctx.strokeStyle = '#C5A06E';
+        ctx.lineWidth = Math.max(4, Math.round(size * 0.025));
+        ctx.stroke();
+
+        // 繪製 3x3 賓果小格
+        const pad = Math.round(size * 0.16);
+        const gap = Math.round(size * 0.04);
+        const gridSize = size - pad * 2;
+        const cellSize = Math.floor((gridSize - gap * 2) / 3);
+        const cellRadius = Math.round(cellSize * 0.22);
+
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 3; col++) {
+            const x = pad + col * (cellSize + gap);
+            const y = pad + row * (cellSize + gap);
+            const isCenter = row === 1 && col === 1;
+            const isDone = isCenter || (row === 0 && col === 0) || (row === 2 && col === 2);
+
+            ctx.fillStyle = isCenter
+              ? '#F4ECDF'
+              : isDone
+                ? '#E4ECE8'
+                : '#FFFFFF';
+            ctx.strokeStyle = isCenter ? '#C5A06E' : isDone ? '#8DA399' : '#D8CEBC';
+            ctx.lineWidth = Math.max(2, Math.round(size * 0.012));
+
+            ctx.beginPath();
+            ctx.roundRect(x, y, cellSize, cellSize, cellRadius);
+            ctx.fill();
+            ctx.stroke();
+
+            if (isCenter) {
+              ctx.fillStyle = '#3F3A36';
+              ctx.font = `700 ${Math.round(cellSize * 0.34)}px "Noto Sans TC", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('2027', x + cellSize / 2, y + cellSize / 2);
+            } else if (isDone) {
+              ctx.strokeStyle = '#C98A84';
+              ctx.lineWidth = Math.max(3, Math.round(size * 0.018));
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(x + cellSize * 0.28, y + cellSize * 0.54);
+              ctx.lineTo(x + cellSize * 0.45, y + cellSize * 0.71);
+              ctx.lineTo(x + cellSize * 0.74, y + cellSize * 0.34);
+              ctx.stroke();
+            }
+          }
+        }
+
+        return canvas.toDataURL('image/png');
+      } catch (_) {
+        return '';
+      }
+    }
+
+    // 註冊 PWA Manifest 與 Service Worker（支援獨立視窗與離線快取）
+    function setupPwaSupport() {
+      const icon512 = generateAppIconDataUrl(512);
+      const icon192 = generateAppIconDataUrl(192);
+
+      const appleIconEl = document.getElementById('pwa-apple-icon');
+      if (appleIconEl && icon192) {
+        appleIconEl.href = icon192;
+      }
+
+      const modalIconEl = document.getElementById('install-modal-icon');
+      if (modalIconEl && icon192) {
+        modalIconEl.innerHTML = `<img src="${icon192}" alt="2027賓果 App 圖示" class="w-full h-full object-cover" />`;
+      }
+
+      const manifestLinkEl = document.getElementById('pwa-manifest-link');
+      if (manifestLinkEl) {
+        const icons = [];
+        if (icon192) {
+          icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' });
+        }
+        if (icon512) {
+          icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' });
+        }
+        const manifestObj = {
+          name: '2027 好友圈 3x3 目標賓果',
+          short_name: '2027賓果',
+          description: '四人共創 20+20 年度提案池、各自選 4+4 排盤、達成拍照打卡的 2027 賓果 App',
+          start_url: window.location.href,
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#FAF7F2',
+          theme_color: '#C5A06E',
+          icons,
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        manifestLinkEl.href = URL.createObjectURL(manifestBlob);
+      }
+
+      // 若在支援 Service Worker 的安全網域（https 或 localhost），註冊輕量離線快取 SW
+      if (
+        'serviceWorker' in navigator &&
+        (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ) {
+        const swCode = `
+          const CACHE_NAME = 'bingo-2027-pwa-v1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll([self.registration.scope]).catch(() => {}))
+            );
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) =>
+                Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+              ).then(() => self.clients.claim())
+            );
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              fetch(event.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                  return res;
+                })
+                .catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+
+      // 若已處於獨立 App 視窗模式，更新按鈕提示
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const installBtn = document.getElementById('install-app-btn');
+      if (isStandalone && installBtn) {
+        installBtn.title = '目前已以獨立 App 模式開啟';
+      }
+    }
+
+    function openInstallAppModal() {
+      const nativeBox = document.getElementById('install-native-action-box');
+      if (deferredInstallPrompt && nativeBox) {
+        nativeBox.classList.remove('hidden');
+      } else if (nativeBox) {
+        nativeBox.classList.add('hidden');
+      }
+      const modal = document.getElementById('install-app-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeInstallAppModal() {
+      const modal = document.getElementById('install-app-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function triggerNativeInstallPrompt() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('install-native-action-box')?.classList.add('hidden');
+      if (outcome === 'accepted') {
+        closeInstallAppModal();
+        showToast('🎉 已開始安裝 2027 賓果 App 到你的裝置！');
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('install-native-action-box')?.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      closeInstallAppModal();
+      showToast('✅ 2027 賓果 App 已成功加入主畫面！');
+    });
+
+    function normalizeState(raw) {
+      const base = createDefaultState();
+      if (!raw || !Array.isArray(raw.members) || raw.members.length !== 4) {
+        return base;
+      }
+
+      const normalizedMembers = raw.members.map((m, idx) => {
+        const fallback = base.members[idx];
+        const groupProposals = Array.from({ length: 5 }, (_, i) =>
+          typeof m.groupProposals?.[i] === 'string' ? m.groupProposals[i] : ''
+        );
+        const personalProposals = Array.from({ length: 5 }, (_, i) =>
+          typeof m.personalProposals?.[i] === 'string' ? m.personalProposals[i] : ''
+        );
+
+        const board = Array.from({ length: 9 }, (_, cellIdx) => {
+          if (cellIdx === CENTER_CELL_INDEX) {
+            const existingCenter = m.board?.[CENTER_CELL_INDEX];
+            return {
+              ...createCenterFreeCell(),
+              completed: true,
+              photo: typeof existingCenter?.photo === 'string' ? existingCenter.photo : '',
+              note: typeof existingCenter?.note === 'string' && existingCenter.note.trim()
+                ? existingCenter.note
+                : '2027 一起閃閃發光！',
+            };
+          }
+          const cell = m.board?.[cellIdx];
+          if (!cell || typeof cell.text !== 'string' || !cell.text.trim()) {
+            return null;
+          }
+          return {
+            id: cell.id || `slot-${idx}-${cellIdx}`,
+            text: cell.text.trim(),
+            type: cell.type === 'group' ? 'group' : 'personal',
+            proposerId: cell.proposerId || fallback.id,
+            completed: Boolean(cell.completed),
+            photo: typeof cell.photo === 'string' ? cell.photo : '',
+            note: typeof cell.note === 'string' ? cell.note : '',
+          };
+        });
+
+        return {
+          id: m.id || fallback.id,
+          name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : fallback.name,
+          emoji: typeof m.emoji === 'string' && m.emoji ? m.emoji : fallback.emoji,
+          avatarPhoto: typeof m.avatarPhoto === 'string' ? m.avatarPhoto : '',
+          keyword: typeof m.keyword === 'string' ? m.keyword.trim() : fallback.keyword,
+          theme: THEME_PALETTES[m.theme] ? m.theme : fallback.theme,
+          groupProposals,
+          personalProposals,
+          board,
+        };
+      });
+
+      return {
+        members: normalizedMembers,
+        currentMemberIndex: Number.isInteger(raw.currentMemberIndex) && raw.currentMemberIndex >= 0 && raw.currentMemberIndex < 4
+          ? raw.currentMemberIndex
+          : 0,
+        activeView: raw.activeView === 'overview' ? 'overview' : 'personal',
+        workflowStage: raw.workflowStage === 'select' ? 'select' : 'propose',
+        boardMode: raw.boardMode === 'checkin' ? 'checkin' : 'edit',
+        groupFilter: typeof raw.groupFilter === 'string' ? raw.groupFilter : 'all',
+        showAllPersonalPool: Boolean(raw.showAllPersonalPool),
+      };
+    }
+
+    function encodeStateToHash(stateObj) {
+      const jsonStr = JSON.stringify(stateObj);
+      const bytes = new TextEncoder().encode(jsonStr);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return 'state=' + encodeURIComponent(btoa(binary));
+    }
+
+    function decodeStateFromHash(hashStr) {
+      if (!hashStr || !hashStr.includes('state=')) return null;
+      const match = hashStr.match(/state=([^&]+)/);
+      if (!match) return null;
+      const base64 = decodeURIComponent(match[1]);
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const jsonStr = new TextDecoder().decode(bytes);
+      return JSON.parse(jsonStr);
+    }
+
+    function saveState() {
+      try {
+        const serialized = JSON.stringify(appState);
+        localStorage.setItem(STORAGE_KEY, serialized);
+      } catch (err) {
+        // 若因照片過大超出 localStorage 配額，改存不含照片的輕量備份並提醒
+        try {
+          const lightState = {
+            ...appState,
+            members: appState.members.map((m) => ({
+              ...m,
+              avatarPhoto: '',
+              board: m.board.map((c) => (c ? { ...c, photo: '' } : null)),
+            })),
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState));
+          showToast('⚠️ 照片較多，建議順手「匯出完整 JSON」保存照片');
+        } catch (_) {
+          // 忽略儲存限制錯誤
+        }
+      }
+      scheduleCloudSave();
+    }
+
+    function loadState() {
+      try {
+        if (window.location.hash && window.location.hash.includes('state=')) {
+          const hashParsed = decodeStateFromHash(window.location.hash);
+          if (hashParsed) {
+            appState = normalizeState(hashParsed);
+            saveState();
+            return;
+          }
+        }
+      } catch (_) {
+        // 網址參數解析失敗時改讀 localStorage
+      }
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          appState = normalizeState(JSON.parse(saved));
+          return;
+        }
+      } catch (_) {
+        // 讀取失敗時使用預設值
+      }
+
+      appState = createDefaultState();
+    }
+
+    // ==================== 3. 圖片壓縮與頭像渲染輔助 ====================
+    function compressImageFile(file, { maxDim = 500, square = false, quality = 0.75 } = {}) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('請選擇圖片檔案'));
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+
+            if (square) {
+              const side = Math.min(img.width, img.height);
+              const sx = (img.width - side) / 2;
+              const sy = (img.height - side) / 2;
+              const outSize = Math.min(side, maxDim);
+              canvas.width = outSize;
+              canvas.height = outSize;
+              ctx.drawImage(img, sx, sy, side, side, 0, 0, outSize, outSize);
+            } else {
+              let targetW = img.width;
+              let targetH = img.height;
+              if (targetW > maxDim || targetH > maxDim) {
+                if (targetW >= targetH) {
+                  targetH = Math.round((targetH * maxDim) / targetW);
+                  targetW = maxDim;
+                } else {
+                  targetW = Math.round((targetW * maxDim) / targetH);
+                  targetH = maxDim;
+                }
+              }
+              canvas.width = targetW;
+              canvas.height = targetH;
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+            }
+
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => reject(new Error('圖片載入失敗'));
+          img.src = e.target.result;
+        };
+        reader.onerror = () => reject(new Error('檔案讀取失敗'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderAvatarHtml(member, sizeClass = 'w-10 h-10', textClass = 'text-xl') {
+      if (member && member.avatarPhoto) {
+        return `<img src="${member.avatarPhoto}" alt="${escapeHtml(member.name)}" class="w-full h-full object-cover" />`;
+      }
+      return `<span class="${textClass} leading-none">${member ? member.emoji : '✨'}</span>`;
+    }
+
+    // ==================== 4. 提案池與賓果統計計算 ====================
+    function getGroupPoolItems() {
+      const items = [];
+      appState.members.forEach((member) => {
+        member.groupProposals.forEach((rawText, idx) => {
+          const text = rawText.trim();
+          if (text) {
+            items.push({
+              id: `grp-${member.id}-${idx}`,
+              text,
+              type: 'group',
+              proposerId: member.id,
+              proposerName: member.name,
+              proposerEmoji: member.emoji,
+              proposerAvatarPhoto: member.avatarPhoto,
+              proposerTheme: member.theme,
+            });
+          }
+        });
+      });
+      return items;
+    }
+
+    function getPersonalPoolItems() {
+      const items = [];
+      appState.members.forEach((member) => {
+        member.personalProposals.forEach((rawText, idx) => {
+          const text = rawText.trim();
+          if (text) {
+            items.push({
+              id: `per-${member.id}-${idx}`,
+              text,
+              type: 'personal',
+              proposerId: member.id,
+              proposerName: member.name,
+              proposerEmoji: member.emoji,
+              proposerAvatarPhoto: member.avatarPhoto,
+              proposerTheme: member.theme,
+            });
+          }
+        });
+      });
+      return items;
+    }
+
+    function getPoolCounts() {
+      let groupCount = 0;
+      let personalCount = 0;
+      appState.members.forEach((m) => {
+        groupCount += m.groupProposals.filter((t) => t.trim()).length;
+        personalCount += m.personalProposals.filter((t) => t.trim()).length;
+      });
+      return { groupCount, personalCount };
+    }
+
+    function getMemberBoardCounts(member) {
+      let groupSelected = 0;
+      let personalSelected = 0;
+      let outerFilled = 0;
+
+      OUTER_CELL_INDICES.forEach((idx) => {
+        const slot = member.board[idx];
+        if (slot && slot.text) {
+          outerFilled++;
+          if (slot.type === 'group') groupSelected++;
+          else personalSelected++;
+        }
+      });
+
+      return { groupSelected, personalSelected, outerFilled };
+    }
+
+    function isGoalOnMemberBoard(member, goalText, goalType) {
+      const target = goalText.trim();
+      if (!target) return false;
+      return OUTER_CELL_INDICES.some((idx) => {
+        const slot = member.board[idx];
+        return slot && slot.type === goalType && slot.text.trim() === target;
+      });
+    }
+
+    function calculateBingoStats(member) {
+      const winningCells = new Set();
+      let lineCount = 0;
+
+      WINNING_LINES.forEach((line) => {
+        const allDone = line.every((idx) => {
+          if (idx === CENTER_CELL_INDEX) return true;
+          const cell = member.board[idx];
+          return Boolean(cell && cell.text && cell.completed);
+        });
+        if (allDone) {
+          lineCount++;
+          line.forEach((idx) => winningCells.add(idx));
+        }
+      });
+
+      let completedCount = 1; // 中央 2027新年快樂預設已達成
+      OUTER_CELL_INDICES.forEach((idx) => {
+        const cell = member.board[idx];
+        if (cell && cell.text && cell.completed) {
+          completedCount++;
+        }
+      });
+
+      return { lineCount, completedCount, winningCells };
+    }
+
+    // ==================== 5. 畫面渲染 ====================
+    function renderAll() {
+      renderMemberSwitcher();
+      if (appState.activeView === 'personal') {
+        document.getElementById('view-personal').classList.remove('hidden');
+        document.getElementById('view-overview').classList.add('hidden');
+        document.getElementById('tab-personal').className =
+          'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-morandi-ink shadow-sm';
+        document.getElementById('tab-overview').className =
+          'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink';
+
+        renderWorkflowStage();
+        renderBingoBoard();
+      } else {
+        document.getElementById('view-personal').classList.add('hidden');
+        document.getElementById('view-overview').classList.remove('hidden');
+        document.getElementById('tab-overview').className =
+          'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-white text-morandi-ink shadow-sm';
+        document.getElementById('tab-personal').className =
+          'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink';
+
+        renderOverview();
+      }
+
+      updatePoolSummaryHeader();
+      lucide.createIcons();
+    }
+
+    function updatePoolSummaryHeader() {
+      const { groupCount, personalCount } = getPoolCounts();
+      const summaryEl = document.getElementById('pool-summary-text');
+      if (summaryEl) {
+        summaryEl.textContent = `提案池進度：團體 ${groupCount}/20 項・個人 ${personalCount}/20 項（每人各選 4 團體＋4 個人填入外圍 8 格）`;
+      }
+    }
+
+    function renderMemberSwitcher() {
+      const container = document.getElementById('member-switcher');
+      container.innerHTML = appState.members
+        .map((member, idx) => {
+          const isActive = idx === appState.currentMemberIndex && appState.activeView === 'personal';
+          const palette = THEME_PALETTES[member.theme] || THEME_PALETTES.rose;
+          const stats = calculateBingoStats(member);
+          const counts = getMemberBoardCounts(member);
+          const grpFilled = member.groupProposals.filter((t) => t.trim()).length;
+          const perFilled = member.personalProposals.filter((t) => t.trim()).length;
+
+          return `
+            <div
+              onclick="selectMember(${idx})"
+              class="cursor-pointer rounded-2xl p-3.5 bg-white border transition-all flex items-center justify-between gap-2.5 shadow-card ${
+                isActive ? `${palette.activeRing} ${palette.border}` : 'border-cream-200 hover:border-cream-300'
+              }"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl ${palette.softBg} border ${palette.border} flex items-center justify-center overflow-hidden shrink-0">
+                  ${renderAvatarHtml(member, 'w-full h-full', 'text-2xl')}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-sm text-morandi-ink truncate">${escapeHtml(member.name)}</span>
+                    ${
+                      member.keyword
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${palette.tagBg} shrink-0">${escapeHtml(member.keyword)}</span>`
+                        : ''
+                    }
+                  </div>
+                  <p class="text-[11px] text-morandi-muted truncate mt-0.5">
+                    提案 ${grpFilled + perFilled}/10 ・ 盤面 ${counts.groupSelected}團+${counts.personalSelected}個 ・ ${stats.lineCount}線
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onclick="event.stopPropagation(); openMemberEditModal(${idx})"
+                title="自訂暱稱與大頭貼"
+                class="p-2 rounded-xl hover:bg-cream-100 text-morandi-muted hover:text-morandi-ink transition-colors shrink-0"
+              >
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderWorkflowStage() {
+      const member = appState.members[appState.currentMemberIndex];
+      const palette = THEME_PALETTES[member.theme] || THEME_PALETTES.rose;
+
+      const badge = document.getElementById('active-member-badge');
+      badge.className = `inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full ${palette.tagBg}`;
+      badge.innerHTML = `<span>${member.emoji}</span><span>正在編輯：${escapeHtml(member.name)}</span>`;
+
+      const proposeBtn = document.getElementById('stage-btn-propose');
+      const selectBtn = document.getElementById('stage-btn-select');
+      const proposePanel = document.getElementById('stage-propose-panel');
+      const selectPanel = document.getElementById('stage-select-panel');
+      const heading = document.getElementById('workflow-heading');
+
+      if (appState.workflowStage === 'propose') {
+        proposeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-white text-morandi-ink shadow-sm';
+        selectBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 text-morandi-muted hover:text-morandi-ink';
+        proposePanel.classList.remove('hidden');
+        selectPanel.classList.add('hidden');
+        heading.textContent = '階段一：填寫我的 5 團體＋5 個人提案';
+        renderProposalInputs(member);
+      } else {
+        selectBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-white text-morandi-ink shadow-sm';
+        proposeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 text-morandi-muted hover:text-morandi-ink';
+        selectPanel.classList.remove('hidden');
+        proposePanel.classList.add('hidden');
+        heading.textContent = '階段二：從池中選 4 團體＋4 個人排入賓果';
+        renderSelectionPools(member);
+      }
+    }
+
+    function renderProposalInputs(member) {
+      const groupContainer = document.getElementById('group-proposals-inputs');
+      groupContainer.innerHTML = member.groupProposals
+        .map((val, i) => {
+          const onBoard = val.trim() && isGoalOnMemberBoard(member, val, 'group');
+          return `
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-morandi-sageLight text-morandi-ink text-xs font-bold flex items-center justify-center shrink-0">
+                ${i + 1}
+              </span>
+              <input
+                type="text"
+                value="${escapeAttr(val)}"
+                maxlength="42"
+                placeholder="輸入團體年度計畫提案 ${i + 1}（例如：一起去露營）"
+                oninput="updateProposalText('group', ${i}, this.value)"
+                class="flex-1 px-3 py-2 rounded-xl bg-cream-50/70 border border-cream-200 text-xs sm:text-sm text-morandi-ink focus:outline-none focus:bg-white focus:border-morandi-sage"
+              />
+              ${
+                onBoard
+                  ? `<span class="text-[11px] font-bold px-2 py-1 rounded-lg bg-morandi-sageLight text-morandi-ink shrink-0">已入盤</span>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('');
+
+      const personalContainer = document.getElementById('personal-proposals-inputs');
+      personalContainer.innerHTML = member.personalProposals
+        .map((val, i) => {
+          const onBoard = val.trim() && isGoalOnMemberBoard(member, val, 'personal');
+          return `
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-morandi-ochreLight text-morandi-ink text-xs font-bold flex items-center justify-center shrink-0">
+                ${i + 1}
+              </span>
+              <input
+                type="text"
+                value="${escapeAttr(val)}"
+                maxlength="42"
+                placeholder="輸入個人年度計畫 ${i + 1}（例如：每週運動 3 次）"
+                oninput="updateProposalText('personal', ${i}, this.value)"
+                class="flex-1 px-3 py-2 rounded-xl bg-cream-50/70 border border-cream-200 text-xs sm:text-sm text-morandi-ink focus:outline-none focus:bg-white focus:border-morandi-ochre"
+              />
+              ${
+                onBoard
+                  ? `<span class="text-[11px] font-bold px-2 py-1 rounded-lg bg-morandi-ochreLight text-morandi-ink shrink-0">已入盤</span>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderSelectionPools(member) {
+      const counts = getMemberBoardCounts(member);
+      const groupQuotaEl = document.getElementById('selected-group-quota');
+      const personalQuotaEl = document.getElementById('selected-personal-quota');
+
+      groupQuotaEl.textContent = `已選 ${counts.groupSelected} / 4`;
+      personalQuotaEl.textContent = `已選 ${counts.personalSelected} / 4`;
+
+      // 1. 團體提案池（最多 20 項）
+      const allGroupItems = getGroupPoolItems();
+      document.getElementById('group-pool-count-badge').textContent = `池內共 ${allGroupItems.length} / 20 項`;
+
+      const filterBar = document.getElementById('group-filter-bar');
+      filterBar.innerHTML = `
+        <button
+          type="button"
+          onclick="setGroupFilter('all')"
+          class="px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+            appState.groupFilter === 'all'
+              ? 'bg-morandi-ink text-white'
+              : 'bg-cream-100 text-morandi-muted hover:text-morandi-ink'
+          }"
+        >
+          全部 (${allGroupItems.length})
+        </button>
+        ${appState.members
+          .map((m) => {
+            const c = allGroupItems.filter((item) => item.proposerId === m.id).length;
+            const active = appState.groupFilter === m.id;
+            return `
+              <button
+                type="button"
+                onclick="setGroupFilter('${m.id}')"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 ${
+                  active
+                    ? 'bg-morandi-ink text-white'
+                    : 'bg-cream-100 text-morandi-muted hover:text-morandi-ink'
+                }"
+              >
+                <span>${m.emoji}</span>
+                <span>${escapeHtml(m.name)} (${c})</span>
+              </button>
+            `;
+          })
+          .join('')}
+      `;
+
+      const filteredGroup =
+        appState.groupFilter === 'all'
+          ? allGroupItems
+          : allGroupItems.filter((item) => item.proposerId === appState.groupFilter);
+
+      const groupListEl = document.getElementById('group-pool-list');
+      if (filteredGroup.length === 0) {
+        groupListEl.innerHTML = `
+          <div class="col-span-full p-5 rounded-2xl bg-cream-50 border border-dashed border-cream-300 text-center text-xs text-morandi-muted">
+            目前還沒有團體計畫提案，先到「1. 填寫提案」寫下你們的團體點子吧！
+          </div>
+        `;
+      } else {
+        groupListEl.innerHTML = filteredGroup
+          .map((item) => {
+            const selected = isGoalOnMemberBoard(member, item.text, 'group');
+            const pTheme = THEME_PALETTES[item.proposerTheme] || THEME_PALETTES.sage;
+            return `
+              <button
+                type="button"
+                onclick="toggleGoalOnBoard('group', ${escapeJsString(item.text)}, '${item.proposerId}')"
+                class="text-left p-3 rounded-2xl border transition-all flex items-start justify-between gap-2 ${
+                  selected
+                    ? 'bg-morandi-sageLight/70 border-morandi-sage shadow-xs'
+                    : 'bg-white hover:bg-cream-50 border-cream-200'
+                }"
+              >
+                <div class="min-w-0 space-y-1">
+                  <p class="text-xs sm:text-sm font-bold text-morandi-ink leading-snug break-words">${escapeHtml(item.text)}</p>
+                  <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${pTheme.tagBg}">
+                    <span>${item.proposerEmoji}</span>
+                    <span>${escapeHtml(item.proposerName)} 提案</span>
+                  </span>
+                </div>
+                <span class="shrink-0 text-[11px] font-bold px-2 py-1 rounded-xl ${
+                  selected
+                    ? 'bg-morandi-ink text-white'
+                    : 'bg-cream-100 text-morandi-ink'
+                }">
+                  ${selected ? '已選 ✓' : '+ 選入'}
+                </span>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      // 2. 個人計畫選擇（預設自己的 5 項選 4 項；也可切到全部 20 項）
+      const allPersonalItems = getPersonalPoolItems();
+      const visiblePersonal = appState.showAllPersonalPool
+        ? allPersonalItems
+        : allPersonalItems.filter((item) => item.proposerId === member.id);
+
+      document.getElementById('personal-pool-title').textContent = appState.showAllPersonalPool
+        ? '全部個人計畫池（選 4 個）'
+        : `${member.name} 的個人計畫（選 4 個）`;
+
+      document.getElementById('toggle-all-personal-btn').textContent = appState.showAllPersonalPool
+        ? `只看 ${member.name} 的 5 項`
+        : `查看全部 ${allPersonalItems.length} 項個人計畫`;
+
+      const personalListEl = document.getElementById('personal-pool-list');
+      if (visiblePersonal.length === 0) {
+        personalListEl.innerHTML = `
+          <div class="col-span-full p-5 rounded-2xl bg-cream-50 border border-dashed border-cream-300 text-center text-xs text-morandi-muted">
+            ${
+              appState.showAllPersonalPool
+                ? '目前還沒有任何個人年度計畫。'
+                : `你還沒填寫個人年度計畫，點「1. 填寫提案」新增或按「查看全部個人計畫」參考夥伴的點子！`
+            }
+          </div>
+        `;
+      } else {
+        personalListEl.innerHTML = visiblePersonal
+          .map((item) => {
+            const selected = isGoalOnMemberBoard(member, item.text, 'personal');
+            const pTheme = THEME_PALETTES[item.proposerTheme] || THEME_PALETTES.ochre;
+            return `
+              <button
+                type="button"
+                onclick="toggleGoalOnBoard('personal', ${escapeJsString(item.text)}, '${item.proposerId}')"
+                class="text-left p-3 rounded-2xl border transition-all flex items-start justify-between gap-2 ${
+                  selected
+                    ? 'bg-morandi-ochreLight/80 border-morandi-ochre shadow-xs'
+                    : 'bg-white hover:bg-cream-50 border-cream-200'
+                }"
+              >
+                <div class="min-w-0 space-y-1">
+                  <p class="text-xs sm:text-sm font-bold text-morandi-ink leading-snug break-words">${escapeHtml(item.text)}</p>
+                  ${
+                    appState.showAllPersonalPool
+                      ? `<span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${pTheme.tagBg}">
+                          <span>${item.proposerEmoji}</span>
+                          <span>${escapeHtml(item.proposerName)}</span>
+                        </span>`
+                      : ''
+                  }
+                </div>
+                <span class="shrink-0 text-[11px] font-bold px-2 py-1 rounded-xl ${
+                  selected
+                    ? 'bg-morandi-ink text-white'
+                    : 'bg-cream-100 text-morandi-ink'
+                }">
+                  ${selected ? '已選 ✓' : '+ 選入'}
+                </span>
+              </button>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function renderBingoBoard() {
+      const member = appState.members[appState.currentMemberIndex];
+      const palette = THEME_PALETTES[member.theme] || THEME_PALETTES.rose;
+      const stats = calculateBingoStats(member);
+      const counts = getMemberBoardCounts(member);
+      const isEdit = appState.boardMode === 'edit';
+
+      // 抬頭資訊
+      const avatarBox = document.getElementById('board-member-avatar');
+      avatarBox.className = `w-12 h-12 rounded-2xl ${palette.softBg} border ${palette.border} flex items-center justify-center shrink-0 overflow-hidden`;
+      avatarBox.innerHTML = renderAvatarHtml(member, 'w-full h-full', 'text-2xl');
+
+      document.getElementById('board-member-name').textContent = member.name;
+      const kwBadge = document.getElementById('board-keyword-badge');
+      if (member.keyword) {
+        kwBadge.textContent = `2027 ${member.keyword}`;
+        kwBadge.classList.remove('hidden');
+      } else {
+        kwBadge.classList.add('hidden');
+      }
+
+      document.getElementById('board-lines-badge').innerHTML = `
+        <i data-lucide="award" class="w-3.5 h-3.5 text-morandi-ochre"></i>
+        <span>${stats.lineCount} 條連線</span>
+      `;
+      document.getElementById('board-progress-text').textContent =
+        `已完成 ${stats.completedCount} / 9 格（${counts.groupSelected}團+${counts.personalSelected}個）`;
+
+      // 模式按鈕樣式
+      const editBtn = document.getElementById('mode-edit-btn');
+      const checkinBtn = document.getElementById('mode-checkin-btn');
+      const banner = document.getElementById('mode-helper-banner');
+
+      if (isEdit) {
+        editBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-white text-morandi-ink shadow-sm';
+        checkinBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink';
+        banner.innerHTML = `
+          <span>💡 <b>排盤編輯：</b>中間固定「2027新年快樂」✨，外圍選 <b>4 團體 + 4 個人</b>（點兩格可交換位置）。</span>
+          <span class="shrink-0 font-bold text-morandi-ink">外圍 ${counts.outerFilled}/8 格</span>
+        `;
+      } else {
+        checkinBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-white text-morandi-ink shadow-sm';
+        editBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink';
+        banner.innerHTML = `
+          <span>🎉 <b>打卡連線：</b>點擊格子蓋章，或點下方 <b>「+ 照片 / 換照」</b> 直接加入達成紀念照！</span>
+          <span class="shrink-0 font-bold text-morandi-ink">${stats.lineCount} 條連線</span>
+        `;
+      }
+
+      // 渲染 9 格
+      const gridEl = document.getElementById('bingo-grid');
+      gridEl.innerHTML = member.board
+        .map((slot, cellIdx) => {
+          const isCenter = cellIdx === CENTER_CELL_INDEX;
+          const isWinning = stats.winningCells.has(cellIdx);
+
+          // 正中央固定「2027新年快樂」FREE 祝福格
+          if (isCenter) {
+            const centerPhoto = slot && slot.photo ? slot.photo : '';
+            return `
+              <div
+                onclick="handleCenterCellClick()"
+                title="2027 新年快樂祝福格（預設已達成，點擊可加入新年合照）"
+                class="cursor-pointer relative aspect-square rounded-2xl p-2 flex flex-col items-center justify-center text-center transition-all select-none overflow-hidden border-2 border-morandi-ochre ${
+                  centerPhoto ? '' : 'bg-gradient-to-br from-morandi-ochreLight via-amber-50 to-morandi-roseLight'
+                } ${isWinning ? 'bingo-line-cell' : ''}"
+              >
+                ${
+                  centerPhoto
+                    ? `<img src="${centerPhoto}" alt="2027新年快樂" class="absolute inset-0 w-full h-full object-cover" />
+                       <div class="absolute inset-0 bg-black/35"></div>`
+                    : ''
+                }
+                <span class="relative z-10 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  centerPhoto ? 'bg-white/90 text-morandi-ink' : 'bg-white/80 text-morandi-ochre'
+                } mb-1">
+                  FREE 祝福
+                </span>
+                <span class="relative z-10 text-xs sm:text-sm font-bold leading-tight ${
+                  centerPhoto ? 'text-white drop-shadow-sm' : 'text-morandi-ink'
+                }">
+                  🧧 2027<br/>新年快樂
+                </span>
+              </div>
+            `;
+          }
+
+          // 外圍空白格
+          if (!slot || !slot.text) {
+            const isSelectedForSwap = selectedSwapCellIdx === cellIdx;
+            return `
+              <button
+                type="button"
+                onclick="handleOuterCellClick(${cellIdx})"
+                class="aspect-square rounded-2xl p-2 border border-dashed flex flex-col items-center justify-center text-center transition-all ${
+                  isSelectedForSwap
+                    ? 'border-morandi-ink bg-morandi-ochreLight/60 ring-2 ring-morandi-ink'
+                    : 'border-cream-300 bg-cream-50/70 hover:bg-cream-100/80 text-morandi-muted'
+                }"
+              >
+                <i data-lucide="plus" class="w-4 h-4 mb-1 opacity-60"></i>
+                <span class="text-[11px] font-medium">
+                  ${isSelectedForSwap ? '點目標格交換' : '待選入目標'}
+                </span>
+              </button>
+            `;
+          }
+
+          // 外圍已填入目標格
+          const hasPhoto = Boolean(slot.photo);
+          const isSelectedForSwap = isEdit && selectedSwapCellIdx === cellIdx;
+          const typeBadge =
+            slot.type === 'group'
+              ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-morandi-sageLight text-morandi-ink">團體</span>'
+              : '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-morandi-ochreLight text-morandi-ink">個人</span>';
+
+          return `
+            <div
+              onclick="handleOuterCellClick(${cellIdx})"
+              class="cursor-pointer relative aspect-square rounded-2xl p-2 border flex flex-col justify-between transition-all select-none overflow-hidden ${
+                hasPhoto
+                  ? 'border-morandi-ochre shadow-sm'
+                  : slot.completed
+                    ? 'bg-morandi-sageLight/55 border-morandi-sage'
+                    : 'bg-white hover:bg-cream-50/80 border-cream-200'
+              } ${isWinning ? 'bingo-line-cell' : ''} ${
+                isSelectedForSwap ? 'ring-2 ring-morandi-ink scale-[1.02]' : ''
+              }"
+            >
+              ${
+                hasPhoto
+                  ? `<img src="${slot.photo}" alt="${escapeAttr(slot.text)}" class="absolute inset-0 w-full h-full object-cover" />
+                     <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/25"></div>`
+                  : ''
+              }
+
+              <!-- 頂部類別標籤與移除按鈕 -->
+              <div class="relative z-10 flex items-center justify-between gap-1">
+                ${typeBadge}
+                ${
+                  isEdit
+                    ? `<button
+                        type="button"
+                        onclick="event.stopPropagation(); removeCellFromBoard(${cellIdx})"
+                        title="移出賓果盤"
+                        class="w-5 h-5 rounded-full bg-white/90 hover:bg-morandi-roseLight text-morandi-muted hover:text-morandi-rose flex items-center justify-center shadow-2xs"
+                      >
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                      </button>`
+                    : ''
+                }
+              </div>
+
+              <!-- 目標文字 -->
+              <div class="relative z-10 text-center px-0.5 my-auto">
+                <p class="text-[11px] sm:text-xs font-bold leading-snug line-clamp-3 break-words ${
+                  hasPhoto ? 'text-white drop-shadow-xs' : 'text-morandi-ink'
+                }">
+                  ${escapeHtml(slot.text)}
+                </p>
+              </div>
+
+              <!-- 達成印章 -->
+              ${
+                slot.completed
+                  ? hasPhoto
+                    ? `<div class="stamp-badge-mini absolute bottom-7 right-1.5 z-20 px-1.5 py-0.5 rounded-md text-[9px] font-bold pointer-events-none">
+                        達成
+                      </div>`
+                    : `<div class="stamp-badge absolute inset-0 m-auto w-fit h-fit z-20 px-2 py-0.5 rounded-lg text-xs font-bold pointer-events-none">
+                        達成
+                      </div>`
+                  : ''
+              }
+
+              <!-- 底部狀態與「達成處加入照片」快捷鍵 -->
+              <div class="relative z-10 text-center">
+                ${
+                  isEdit
+                    ? `<span class="text-[10px] ${
+                        hasPhoto ? 'text-cream-100' : 'text-morandi-muted'
+                      }">${isSelectedForSwap ? '點另一格交換' : '點擊可換位'}</span>`
+                    : `<div class="flex items-center justify-center gap-1 flex-wrap">
+                        <span class="text-[10px] font-bold ${
+                          hasPhoto
+                            ? 'text-amber-200'
+                            : slot.completed
+                              ? 'text-morandi-sage'
+                              : 'text-morandi-muted'
+                        }">
+                          ${slot.completed ? '✓ 已達成' : '點擊打卡'}
+                        </span>
+                        <button
+                          type="button"
+                          onclick="event.stopPropagation(); triggerQuickCellPhoto(${cellIdx})"
+                          title="${hasPhoto ? '更換達成照片' : '為達成處加入照片'}"
+                          class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
+                            hasPhoto
+                              ? 'bg-white/25 hover:bg-white/40 text-white'
+                              : 'bg-cream-100 hover:bg-morandi-ochreLight text-morandi-ink border border-cream-200'
+                          }"
+                        >
+                          <i data-lucide="image-plus" class="w-3 h-3"></i>
+                          <span>${hasPhoto ? '換照' : '+ 照片'}</span>
+                        </button>
+                      </div>`
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      lucide.createIcons();
+    }
+
+    function renderOverview() {
+      const { groupCount, personalCount } = getPoolCounts();
+      document.getElementById('overview-pool-stats').textContent =
+        `提案池：個人 ${personalCount}/20 ・ 團體 ${groupCount}/20`;
+
+      const gridEl = document.getElementById('overview-cards-grid');
+      gridEl.innerHTML = appState.members
+        .map((member, idx) => {
+          const palette = THEME_PALETTES[member.theme] || THEME_PALETTES.rose;
+          const stats = calculateBingoStats(member);
+          const photoCount = member.board.filter((c, i) => i !== CENTER_CELL_INDEX && c && c.photo).length;
+
+          const miniCellsHtml = member.board
+            .map((slot, cIdx) => {
+              if (cIdx === CENTER_CELL_INDEX) {
+                return `<div class="aspect-square rounded-lg bg-morandi-ochreLight border border-morandi-ochre/40 flex items-center justify-center text-[9px] font-bold text-morandi-ink">2027</div>`;
+              }
+              if (!slot || !slot.text) {
+                return `<div class="aspect-square rounded-lg bg-cream-50 border border-dashed border-cream-200"></div>`;
+              }
+              if (slot.photo) {
+                return `<div class="aspect-square rounded-lg overflow-hidden border border-morandi-ochre relative">
+                  <img src="${slot.photo}" alt="" class="w-full h-full object-cover" />
+                </div>`;
+              }
+              return `<div class="aspect-square rounded-lg p-1 text-[9px] leading-tight flex items-center justify-center text-center font-semibold border ${
+                slot.completed
+                  ? 'bg-morandi-sageLight border-morandi-sage text-morandi-ink'
+                  : 'bg-cream-50 border-cream-200 text-morandi-muted'
+              }">
+                <span class="line-clamp-2">${escapeHtml(slot.text)}</span>
+              </div>`;
+            })
+            .join('');
+
+          return `
+            <div
+              onclick="selectMember(${idx}); switchView('personal');"
+              class="cursor-pointer rounded-2xl p-4 bg-cream-50/70 hover:bg-white border ${palette.border} transition-all space-y-3"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-10 h-10 rounded-xl ${palette.softBg} border ${palette.border} flex items-center justify-center overflow-hidden shrink-0">
+                    ${renderAvatarHtml(member, 'w-full h-full', 'text-xl')}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-morandi-ink truncate">${escapeHtml(member.name)}</p>
+                    <p class="text-[11px] text-morandi-muted">
+                      ${stats.completedCount}/9 格 ・ ${photoCount} 張達成照
+                    </p>
+                  </div>
+                </div>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-cream-200 text-morandi-ink shrink-0">
+                  ${stats.lineCount} 連線
+                </span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5">
+                ${miniCellsHtml}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // 團體提案入選人氣排行
+      const groupPool = getGroupPoolItems();
+      const popListEl = document.getElementById('group-popularity-list');
+      if (groupPool.length === 0) {
+        popListEl.innerHTML = `<p class="text-xs text-morandi-muted col-span-full">尚未有團體計畫提案。</p>`;
+        return;
+      }
+
+      const ranked = groupPool
+        .map((item) => {
+          const pickedBy = appState.members.filter((m) => isGoalOnMemberBoard(m, item.text, 'group'));
+          return { ...item, pickedCount: pickedBy.length, pickedBy };
+        })
+        .sort((a, b) => b.pickedCount - a.pickedCount);
+
+      popListEl.innerHTML = ranked
+        .map((entry) => `
+          <div class="p-3 rounded-2xl bg-cream-50 border border-cream-200 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-bold text-morandi-ink break-words">${escapeHtml(entry.text)}</p>
+              <p class="text-[11px] text-morandi-muted mt-1">
+                ${entry.proposerEmoji} ${escapeHtml(entry.proposerName)} 提案
+                ${
+                  entry.pickedBy.length > 0
+                    ? `・ 入選：${entry.pickedBy.map((u) => u.name).join('、')}`
+                    : '・ 尚未被選入'
+                }
+              </p>
+            </div>
+            <span class="text-xs font-bold px-2 py-1 rounded-xl bg-morandi-sageLight text-morandi-ink shrink-0">
+              ${entry.pickedCount} 人選
+            </span>
+          </div>
+        `)
+        .join('');
+    }
+
+    // ==================== 6. 互動事件處理 ====================
+    function selectMember(idx) {
+      if (idx < 0 || idx >= 4) return;
+      appState.currentMemberIndex = idx;
+      selectedSwapCellIdx = null;
+      saveState();
+      renderAll();
+    }
+
+    function switchView(viewName) {
+      appState.activeView = viewName;
+      saveState();
+      renderAll();
+    }
+
+    function switchWorkflowStage(stage) {
+      appState.workflowStage = stage;
+      saveState();
+      renderAll();
+    }
+
+    function setBoardMode(mode) {
+      appState.boardMode = mode;
+      selectedSwapCellIdx = null;
+      saveState();
+      renderAll();
+    }
+
+    function setGroupFilter(filterVal) {
+      appState.groupFilter = filterVal;
+      renderSelectionPools(appState.members[appState.currentMemberIndex]);
+      lucide.createIcons();
+    }
+
+    function togglePersonalPoolScope() {
+      appState.showAllPersonalPool = !appState.showAllPersonalPool;
+      saveState();
+      renderSelectionPools(appState.members[appState.currentMemberIndex]);
+      lucide.createIcons();
+    }
+
+    function updateProposalText(type, index, value) {
+      const member = appState.members[appState.currentMemberIndex];
+      const oldText = type === 'group' ? member.groupProposals[index] : member.personalProposals[index];
+      const trimmedOld = (oldText || '').trim();
+      const trimmedNew = value.trim();
+
+      if (type === 'group') {
+        member.groupProposals[index] = value;
+      } else {
+        member.personalProposals[index] = value;
+      }
+
+      // 若該格原本已放在賓果盤上，同步更新文字或移除空白
+      if (trimmedOld) {
+        OUTER_CELL_INDICES.forEach((cIdx) => {
+          const slot = member.board[cIdx];
+          if (slot && slot.type === type && slot.text.trim() === trimmedOld) {
+            if (trimmedNew) {
+              slot.text = trimmedNew;
+            } else {
+              member.board[cIdx] = null;
+            }
+          }
+        });
+      }
+
+      saveState();
+      renderMemberSwitcher();
+      updatePoolSummaryHeader();
+      renderBingoBoard();
+    }
+
+    function fillSampleMemberGroupProposals() {
+      const member = appState.members[appState.currentMemberIndex];
+      const offset = appState.currentMemberIndex;
+      member.groupProposals = SAMPLE_GROUP_IDEAS.map((_, i) =>
+        SAMPLE_GROUP_IDEAS[(i + offset) % SAMPLE_GROUP_IDEAS.length]
+      );
+      saveState();
+      renderAll();
+      showToast(`已為 ${member.name} 填入 5 個團體計畫靈感`);
+    }
+
+    function fillSampleMemberPersonalProposals() {
+      const member = appState.members[appState.currentMemberIndex];
+      const offset = appState.currentMemberIndex;
+      member.personalProposals = SAMPLE_PERSONAL_IDEAS.map((_, i) =>
+        SAMPLE_PERSONAL_IDEAS[(i + offset) % SAMPLE_PERSONAL_IDEAS.length]
+      );
+      saveState();
+      renderAll();
+      showToast(`已為 ${member.name} 填入 5 個個人計畫靈感`);
+    }
+
+    function toggleGoalOnBoard(type, goalText, proposerId) {
+      const member = appState.members[appState.currentMemberIndex];
+      const trimmed = goalText.trim();
+      if (!trimmed) return;
+
+      // 若已在盤面上則移除
+      const existingIdx = OUTER_CELL_INDICES.find((idx) => {
+        const slot = member.board[idx];
+        return slot && slot.type === type && slot.text.trim() === trimmed;
+      });
+
+      if (existingIdx !== undefined) {
+        member.board[existingIdx] = null;
+        saveState();
+        renderAll();
+        return;
+      }
+
+      // 檢查是否已達 4 個上限
+      const counts = getMemberBoardCounts(member);
+      if (type === 'group' && counts.groupSelected >= 4) {
+        showToast('團體計畫最多只能選 4 個喔！先取消一個再選入');
+        return;
+      }
+      if (type === 'personal' && counts.personalSelected >= 4) {
+        showToast('個人計畫最多只能選 4 個喔！先取消一個再選入');
+        return;
+      }
+
+      const emptyIdx = OUTER_CELL_INDICES.find((idx) => !member.board[idx] || !member.board[idx].text);
+      if (emptyIdx === undefined) {
+        showToast('外圍 8 格都已經排滿囉！');
+        return;
+      }
+
+      member.board[emptyIdx] = {
+        id: `slot-${Date.now()}-${emptyIdx}`,
+        text: trimmed,
+        type,
+        proposerId,
+        completed: false,
+        photo: '',
+        note: '',
+      };
+
+      saveState();
+      renderAll();
+    }
+
+    function randomPickFourAndFour() {
+      const member = appState.members[appState.currentMemberIndex];
+      const groupPool = getGroupPoolItems();
+      const personalPool = getPersonalPoolItems();
+
+      if (groupPool.length < 4 || personalPool.length < 4) {
+        showToast('團體池與個人池至少各需要 4 項提案才能隨機各抽 4 個喔！');
+        return;
+      }
+
+      const shuffledGroup = [...groupPool].sort(() => Math.random() - 0.5).slice(0, 4);
+      const shuffledPersonal = [...personalPool].sort(() => Math.random() - 0.5).slice(0, 4);
+      const combined = [
+        ...shuffledGroup.map((g) => ({ ...g, type: 'group' })),
+        ...shuffledPersonal.map((p) => ({ ...p, type: 'personal' })),
+      ].sort(() => Math.random() - 0.5);
+
+      const newBoard = createEmptyBoard();
+      OUTER_CELL_INDICES.forEach((cellIdx, i) => {
+        const item = combined[i];
+        newBoard[cellIdx] = {
+          id: `rand-${Date.now()}-${i}`,
+          text: item.text,
+          type: item.type,
+          proposerId: item.proposerId,
+          completed: false,
+          photo: '',
+          note: '',
+        };
+      });
+
+      member.board = newBoard;
+      selectedSwapCellIdx = null;
+      saveState();
+      renderAll();
+      showToast('🎲 已隨機抽出 4 個團體＋4 個個人排入外圍 8 格！');
+    }
+
+    function clearBoard() {
+      const member = appState.members[appState.currentMemberIndex];
+      member.board = createEmptyBoard();
+      selectedSwapCellIdx = null;
+      saveState();
+      renderAll();
+      showToast('已清空外圍 8 格（中央 2027 新年快樂保留）');
+    }
+
+    function removeCellFromBoard(cellIdx) {
+      if (cellIdx === CENTER_CELL_INDEX) return;
+      const member = appState.members[appState.currentMemberIndex];
+      member.board[cellIdx] = null;
+      if (selectedSwapCellIdx === cellIdx) selectedSwapCellIdx = null;
+      saveState();
+      renderAll();
+    }
+
+    function handleCenterCellClick() {
+      const member = appState.members[appState.currentMemberIndex];
+      const centerSlot = member.board[CENTER_CELL_INDEX] || createCenterFreeCell();
+      member.board[CENTER_CELL_INDEX] = centerSlot;
+      openCheckinModal(CENTER_CELL_INDEX);
+    }
+
+    function handleOuterCellClick(cellIdx) {
+      if (cellIdx === CENTER_CELL_INDEX) return;
+      const member = appState.members[appState.currentMemberIndex];
+
+      if (appState.boardMode === 'edit') {
+        if (selectedSwapCellIdx === null) {
+          if (!member.board[cellIdx] || !member.board[cellIdx].text) {
+            showToast('請先從左側選入目標，或點已填入的格子再點另一格交換');
+            return;
+          }
+          selectedSwapCellIdx = cellIdx;
+          renderBingoBoard();
+        } else if (selectedSwapCellIdx === cellIdx) {
+          selectedSwapCellIdx = null;
+          renderBingoBoard();
+        } else {
+          const temp = member.board[selectedSwapCellIdx];
+          member.board[selectedSwapCellIdx] = member.board[cellIdx];
+          member.board[cellIdx] = temp;
+          selectedSwapCellIdx = null;
+          saveState();
+          renderBingoBoard();
+          showToast('已交換兩格位置');
+        }
+      } else {
+        const slot = member.board[cellIdx];
+        if (!slot || !slot.text) {
+          showToast('這一格還沒有目標喔！請先到左側選入');
+          return;
+        }
+        openCheckinModal(cellIdx);
+      }
+    }
+
+    // ==================== 6B. 達成處加入照片與打卡視窗 ====================
+    function triggerQuickCellPhoto(cellIdx) {
+      const member = appState.members[appState.currentMemberIndex];
+      const slot = member && member.board[cellIdx];
+      if (!slot || !slot.text) {
+        showToast('這一格還沒有目標喔！');
+        return;
+      }
+      quickPhotoTargetCellIdx = cellIdx;
+      const input = document.getElementById('quick-checkin-photo-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    async function handleQuickCellPhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      const cellIdx = quickPhotoTargetCellIdx;
+      quickPhotoTargetCellIdx = null;
+      event.target.value = '';
+
+      if (!file || cellIdx === null) return;
+      const member = appState.members[appState.currentMemberIndex];
+      const slot = member && member.board[cellIdx];
+      if (!slot) return;
+
+      try {
+        showToast('正在處理達成紀念照片...');
+        const compressed = await compressImageFile(file, { maxDim: 600, square: false, quality: 0.72 });
+        const prevStats = calculateBingoStats(member);
+
+        slot.photo = compressed;
+        slot.completed = true;
+
+        const newStats = calculateBingoStats(member);
+        saveState();
+        renderAll();
+
+        if (newStats.lineCount > prevStats.lineCount) {
+          triggerCelebration();
+          showToast(`📸🎊 照片已加入並達成第 ${newStats.lineCount} 條連線！`);
+        } else {
+          showToast('📸 已將照片加入達成目標！');
+        }
+      } catch (_) {
+        showToast('⚠️ 圖片處理失敗，請換一張照片試試');
+      }
+    }
+
+    function openCheckinModal(cellIdx) {
+      const member = appState.members[appState.currentMemberIndex];
+      const slot = member.board[cellIdx];
+      if (!slot) return;
+
+      checkinCellIdx = cellIdx;
+      tempCheckinCompleted = cellIdx === CENTER_CELL_INDEX ? true : Boolean(slot.completed);
+      tempCheckinPhoto = slot.photo || '';
+
+      const typeBadge = document.getElementById('checkin-goal-type');
+      if (cellIdx === CENTER_CELL_INDEX) {
+        typeBadge.textContent = '2027 新年祝福格';
+        typeBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-morandi-ochreLight text-morandi-ink';
+      } else if (slot.type === 'group') {
+        typeBadge.textContent = '團體計畫';
+        typeBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-morandi-sageLight text-morandi-ink';
+      } else {
+        typeBadge.textContent = '個人計畫';
+        typeBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-morandi-ochreLight text-morandi-ink';
+      }
+
+      document.getElementById('checkin-goal-text').textContent = slot.text;
+      document.getElementById('checkin-note-input').value = slot.note || '';
+
+      refreshCheckinModalUi();
+      const modal = document.getElementById('checkin-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeCheckinModal() {
+      checkinCellIdx = null;
+      const modal = document.getElementById('checkin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleTempCheckinCompleted() {
+      if (checkinCellIdx === CENTER_CELL_INDEX) {
+        showToast('「2027新年快樂」祝福格預設保持已達成喔！');
+        return;
+      }
+      tempCheckinCompleted = !tempCheckinCompleted;
+      refreshCheckinModalUi();
+    }
+
+    async function handleModalCheckinPhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        showToast('正在壓縮紀念照片...');
+        tempCheckinPhoto = await compressImageFile(file, { maxDim: 600, square: false, quality: 0.72 });
+        tempCheckinCompleted = true; // 上傳達成照片自動設為已達成
+        refreshCheckinModalUi();
+        showToast('照片已載入');
+      } catch (_) {
+        showToast('⚠️ 圖片讀取失敗');
+      }
+    }
+
+    function removeTempCheckinPhoto() {
+      tempCheckinPhoto = '';
+      refreshCheckinModalUi();
+    }
+
+    function refreshCheckinModalUi() {
+      const descEl = document.getElementById('checkin-status-desc');
+      const toggleBtn = document.getElementById('checkin-toggle-btn');
+      const photoBtnLabel = document.getElementById('checkin-photo-btn-label');
+      const removePhotoBtn = document.getElementById('checkin-remove-photo-btn');
+      const previewBox = document.getElementById('checkin-photo-preview-box');
+
+      if (tempCheckinCompleted) {
+        descEl.textContent = '已蓋上 2027 達成印章 ✓';
+        toggleBtn.textContent = '取消達成印章';
+        toggleBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-morandi-sageLight text-morandi-ink border border-morandi-sage/40';
+      } else {
+        descEl.textContent = '尚未蓋章打卡';
+        toggleBtn.textContent = '標記為已達成';
+        toggleBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-cream-100 text-morandi-ink border border-cream-200';
+      }
+
+      if (tempCheckinPhoto) {
+        photoBtnLabel.textContent = '更換照片';
+        removePhotoBtn.classList.remove('hidden');
+        previewBox.innerHTML = `
+          <img src="${tempCheckinPhoto}" alt="達成紀念照預覽" class="max-h-48 mx-auto rounded-xl object-cover shadow-xs" />
+        `;
+      } else {
+        photoBtnLabel.textContent = '加入照片';
+        removePhotoBtn.classList.add('hidden');
+        previewBox.innerHTML = `
+          <p class="text-xs text-morandi-muted">尚未加入達成照片，點上方「加入照片」即可放上合照或紀念照。</p>
+        `;
+      }
+    }
+
+    function saveCheckinModal() {
+      if (checkinCellIdx === null) return;
+      const member = appState.members[appState.currentMemberIndex];
+      const slot = member.board[checkinCellIdx];
+      if (!slot) return;
+
+      const prevStats = calculateBingoStats(member);
+      slot.completed = checkinCellIdx === CENTER_CELL_INDEX ? true : tempCheckinCompleted;
+      slot.photo = tempCheckinPhoto;
+      slot.note = document.getElementById('checkin-note-input').value.trim();
+
+      const newStats = calculateBingoStats(member);
+      saveState();
+      closeCheckinModal();
+      renderAll();
+
+      if (newStats.lineCount > prevStats.lineCount) {
+        triggerCelebration();
+        showToast(`🎊 恭喜達成第 ${newStats.lineCount} 條賓果連線！`);
+      } else {
+        showToast('已儲存打卡紀錄');
+      }
+    }
+
+    // ==================== 6C. 成員自訂資料與大頭貼彈窗 ====================
+    function openMemberEditModal(memberIdx) {
+      editingMemberIdx = memberIdx;
+      const member = appState.members[memberIdx];
+      tempEmoji = member.emoji;
+      tempAvatarPhoto = member.avatarPhoto || '';
+      tempTheme = member.theme;
+
+      document.getElementById('edit-member-name').value = member.name;
+      document.getElementById('edit-member-keyword').value = member.keyword || '';
+
+      renderMemberEditPickers();
+      const modal = document.getElementById('member-edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeMemberEditModal() {
+      const modal = document.getElementById('member-edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleMemberAvatarUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      try {
+        showToast('正在裁切大頭貼...');
+        tempAvatarPhoto = await compressImageFile(file, { maxDim: 240, square: true, quality: 0.78 });
+        renderMemberEditPickers();
+        showToast('大頭貼已更新');
+      } catch (_) {
+        showToast('⚠️ 大頭貼圖片處理失敗');
+      }
+    }
+
+    function clearCustomAvatar() {
+      tempAvatarPhoto = '';
+      renderMemberEditPickers();
+    }
+
+    function renderMemberEditPickers() {
+      const preview = document.getElementById('edit-avatar-preview');
+      if (tempAvatarPhoto) {
+        preview.innerHTML = `<img src="${tempAvatarPhoto}" alt="大頭貼預覽" class="w-full h-full object-cover" />`;
+      } else {
+        preview.innerHTML = `<span>${tempEmoji}</span>`;
+      }
+
+      const emojiGrid = document.getElementById('emoji-picker-grid');
+      emojiGrid.innerHTML = EMOJI_CHOICES.map((em) => `
+        <button
+          type="button"
+          onclick="tempEmoji = '${em}'; tempAvatarPhoto = ''; renderMemberEditPickers();"
+          class="w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition-all ${
+            !tempAvatarPhoto && tempEmoji === em
+              ? 'bg-morandi-ochreLight border-morandi-ochre ring-2 ring-morandi-ochre'
+              : 'bg-cream-50 border-cream-200 hover:bg-cream-100'
+          }"
+        >
+          ${em}
+        </button>
+      `).join('');
+
+      const themeGrid = document.getElementById('theme-picker-grid');
+      themeGrid.innerHTML = Object.entries(THEME_PALETTES).map(([key, pal]) => `
+        <button
+          type="button"
+          onclick="tempTheme = '${key}'; renderMemberEditPickers();"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all ${
+            tempTheme === key
+              ? 'bg-cream-100 border-morandi-ink ring-2 ring-morandi-ink/40 text-morandi-ink'
+              : 'bg-white border-cream-200 text-morandi-muted'
+          }"
+        >
+          <span class="w-3 h-3 rounded-full" style="background-color: ${pal.swatch}"></span>
+          <span>${pal.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function saveMemberEditModal() {
+      const member = appState.members[editingMemberIdx];
+      const newName = document.getElementById('edit-member-name').value.trim();
+      const newKeyword = document.getElementById('edit-member-keyword').value.trim();
+
+      member.name = newName || member.name;
+      member.keyword = newKeyword;
+      member.emoji = tempEmoji;
+      member.avatarPhoto = tempAvatarPhoto;
+      member.theme = tempTheme;
+
+      saveState();
+      closeMemberEditModal();
+      renderAll();
+      showToast(`已儲存 ${member.name} 的個人資料`);
+    }
+
+    // ==================== 7. 圖片下載、同步網址與 JSON 備份 ====================
+    async function downloadBingoImage() {
+      const captureEl = document.getElementById('bingo-capture-area');
+      const member = appState.members[appState.currentMemberIndex];
+      if (!captureEl || typeof html2canvas === 'undefined') {
+        showToast('⚠️ 圖片匯出元件尚未載入');
+        return;
+      }
+
+      try {
+        showToast('正在生成賓果卡圖片...');
+        const canvas = await html2canvas(captureEl, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#FFFFFF',
+        });
+        const link = document.createElement('a');
+        link.download = `2027賓果卡_${member.name}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(`✅ 已下載「2027賓果卡_${member.name}.png」`);
+      } catch (_) {
+        showToast('⚠️ 匯出圖片失敗，請稍後再試');
+      }
+    }
+
+    function openSyncModal() {
+      loadCloudSettings();
+      const roomInput = document.getElementById('cloud-room-input');
+      const configInput = document.getElementById('cloud-config-input');
+      if (roomInput) roomInput.value = cloudSettings.roomId;
+      if (configInput) configInput.value = cloudSettings.firebaseConfigJson;
+
+      try {
+        const hashPart = encodeStateToHash(appState);
+        const baseUrl = `${window.location.origin}${window.location.pathname}`;
+        const fullUrl = `${baseUrl}#${hashPart}`;
+        document.getElementById('sync-url-output').value = fullUrl;
+      } catch (_) {
+        document.getElementById('sync-url-output').value = window.location.href;
+      }
+      const modal = document.getElementById('sync-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSyncModal() {
+      const modal = document.getElementById('sync-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copySyncUrl() {
+      const input = document.getElementById('sync-url-output');
+      if (!input) return;
+      input.select();
+      input.setSelectionRange(0, input.value.length);
+      try {
+        document.execCommand('copy');
+        showToast('📋 已複製專屬同步網址，快貼到群組分享！');
+      } catch (_) {
+        showToast('請手動全選並複製上方網址');
+      }
+    }
+
+    function exportJsonBackup() {
+      try {
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = '2027好友圈賓果完整備份.json';
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('✅ 已匯出完整 JSON 備份檔（含照片）');
+      } catch (_) {
+        showToast('⚠️ 匯出 JSON 失敗');
+      }
+    }
+
+    function importJsonBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          appState = normalizeState(parsed);
+          saveState();
+          closeSyncModal();
+          renderAll();
+          showToast('✅ 已成功還原四人賓果資料！');
+        } catch (_) {
+          showToast('⚠️ JSON 檔案格式不正確');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetAllDemoData() {
+      appState = createDefaultState();
+      selectedSwapCellIdx = null;
+      saveState();
+      closeSyncModal();
+      renderAll();
+      showToast('已重設為預設 2027 賓果資料');
+    }
+
+    // ==================== 8. 慶祝動畫與工具函式 ====================
+    function triggerCelebration() {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 70,
+          spread: 70,
+          origin: { y: 0.65 },
+          colors: ['#C98A84', '#8DA399', '#C5A06E', '#7E94A6'],
+        });
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-2xl bg-morandi-ink text-white text-xs sm:text-sm font-semibold shadow-float transition-all';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 250);
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    function escapeJsString(str) {
+      return "'" + String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+    }
+
+    // ==================== 9. 啟動初始化 ====================
+    window.addEventListener('firebase-sdk-ready', () => {
+      initCloudSync();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      loadCloudSettings();
+      updateCloudStatusBadge('local');
+      setupPwaSupport();
+      renderAll();
+      if (window.__FIREBASE_SDK__) {
+        initCloudSync();
+      }
+    });
+  </script>
+</body>
+</html>
