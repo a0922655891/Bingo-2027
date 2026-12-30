@@ -796,7 +796,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     window.__FirebaseModules = {
       initializeApp,
@@ -805,6 +805,7 @@
       signInWithCustomToken,
       getFirestore,
       doc,
+      getDoc,
       setDoc,
       onSnapshot
     };
@@ -924,8 +925,25 @@
       return (appState && appState.members && appState.members[0]) ? appState.members[0].id : 'm1';
     }
 
+    // 檢查這台裝置是否「已經綁定」了某一位成員（綁定後就不能再隨便切換給別人）
+    function hasBoundDeviceMember() {
+      try {
+        const savedId = localStorage.getItem(VIEWER_MEMBER_PREF_KEY);
+        return Boolean(savedId && appState.members.some((m) => m.id === savedId));
+      } catch (e) {
+        return false;
+      }
+    }
+
     // 將指定成員設為這台裝置的「我」（重開或收到雲端同步時，都會把「我」排第一位）
     function setPreferredViewerMember(memberId, shouldNotify = true) {
+      // 如果這台裝置已經綁定過某位成員，鎖住不允許再切換成別人
+      if (hasBoundDeviceMember() && getPreferredViewerMemberId() !== memberId) {
+        const currentOwner = appState.members.find((m) => m.id === getPreferredViewerMemberId());
+        showToast(`這台裝置已綁定為「${currentOwner ? currentOwner.name : '我'}」，無法切換給其他成員喔！`);
+        return;
+      }
+
       try {
         localStorage.setItem(VIEWER_MEMBER_PREF_KEY, memberId);
       } catch (e) {
@@ -937,7 +955,7 @@
       renderAll();
       if (shouldNotify) {
         const member = appState.members[targetIdx];
-        showToast(`已將「${member ? member.name : '你'}」設為我的格子，每次打開都會排在第一位並可編輯 ✨`);
+        showToast(`已將這台裝置永久綁定為「${member ? member.name : '你'}」！以後打開都會排第一位並鎖定保護 ✨`);
       }
     }
 
@@ -1331,6 +1349,7 @@
       if (!grid) return;
 
       const preferredId = getPreferredViewerMemberId();
+      const isDeviceLocked = hasBoundDeviceMember();
       // 將這台裝置設為「我」的成員排在第一個顯示，其餘成員依原本順序接在後面
       const orderedEntries = appState.members
         .map((member, idx) => ({ member, idx }))
@@ -1373,11 +1392,13 @@
                     <span class="text-sm font-extrabold text-morandi-ink truncate">${escapeHtml(member.name)}</span>
                     ${
                       isViewerSelf
-                        ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${theme.bg} ${theme.text}">我</span>`
+                        ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${theme.bg} ${theme.text}">${isDeviceLocked ? '🔒 我（已綁定）' : '我'}</span>`
+                        : isDeviceLocked
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cream-100 text-morandi-muted">唯讀</span>`
                         : `<button
                             type="button"
                             onclick="event.stopPropagation(); setPreferredViewerMember('${member.id}')"
-                            title="把這格設為我（以後打開自動排第一個並開啟編輯）"
+                            title="把這台手機綁定為你本人（綁定後不能再換成別人）"
                             class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cream-100 hover:bg-cream-200 text-morandi-muted hover:text-morandi-ink transition-colors"
                           >設為我</button>`
                     }
@@ -2581,7 +2602,7 @@
     }
 
     let cloudDbInstance = null;
-    let cloudAppId = 'friends-bingo-2027';
+    let cloudAppId = 'bingo-2027-e5468';
 
     window.initCloudSyncIfConfigured = async function (shouldPushCurrent = false) {
       if (!window.__FirebaseModules) return;
@@ -2593,7 +2614,7 @@
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         try {
           configObj = JSON.parse(__firebase_config);
-          cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'friends-bingo-2027';
+          cloudAppId = typeof __app_id !== 'undefined' ? __app_id : 'bingo-2027-e5468';
           roomId = 'default-shared-room';
         } catch (e) {
           // 忽略
@@ -2613,7 +2634,7 @@
       if (!configObj || !roomId) return;
 
       try {
-        const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, doc, setDoc, onSnapshot } =
+        const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, doc, getDoc, setDoc, onSnapshot } =
           window.__FirebaseModules;
 
         const fbApp = initializeApp(configObj, `bingo-room-${roomId}`);
@@ -2638,12 +2659,18 @@
 
         const roomDocRef = doc(cloudDbInstance, 'artifacts', cloudAppId, 'public', 'data', 'bingo2027_rooms', roomId);
 
+        // 防覆蓋保護鎖：連線時先讀取雲端是否已有資料，絕不用空白預設畫面蓋掉雲端現有資料
         if (shouldPushCurrent) {
-          await setDoc(roomDocRef, {
-            payload: JSON.stringify(appState),
-            updatedAt: Date.now()
-          });
-          showToast(`已連線至雲端房間「${roomId}」並同步目前進度！`);
+          const existingSnap = await getDoc(roomDocRef);
+          if (existingSnap.exists() && existingSnap.data() && existingSnap.data().payload) {
+            showToast(`已連線至雲端房間「${roomId}」！已自動載入雲端現有資料（未覆蓋）。`);
+          } else {
+            await setDoc(roomDocRef, {
+              payload: JSON.stringify(appState),
+              updatedAt: Date.now()
+            });
+            showToast(`已連線至雲端房間「${roomId}」並同步目前進度！`);
+          }
         }
 
         cloudRoomUnsubscribe = onSnapshot(
