@@ -711,7 +711,7 @@
           <input
             id="cloud-room-input"
             type="text"
-            placeholder="房間代號（例如：room-2027-friends）"
+            placeholder="房間代號（例如：20270101）"
             class="px-3 py-2 rounded-xl border border-cream-300 bg-cream-50 text-xs"
           />
           <input
@@ -750,6 +750,19 @@
           class="px-3 py-2 rounded-xl text-morandi-rose hover:bg-morandi-roseLight text-xs font-bold"
         >
           重設預設資料
+        </button>
+      </div>
+
+      <!-- 裝置綁定解除（常駐顯示於最底部，避免平常誤觸） -->
+      <div class="pt-3 border-t border-cream-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-morandi-muted">
+        <span id="device-binding-status">目前裝置綁定：尚未綁定</span>
+        <button
+          id="btn-unbind-device"
+          type="button"
+          onclick="confirmUnbindDevice()"
+          class="px-3 py-1.5 rounded-xl bg-cream-100 hover:bg-morandi-roseLight text-morandi-muted hover:text-morandi-rose font-bold transition-colors border border-cream-200"
+        >
+          忘記這台裝置（解除綁定）
         </button>
       </div>
     </div>
@@ -1050,7 +1063,6 @@
 
     function encodeStateToBase64(stateObj) {
       try {
-        // 網址同步時若含超大圖片會過長，保留文字與小圖
         const clone = JSON.parse(JSON.stringify(stateObj));
         const jsonStr = JSON.stringify(clone);
         const bytes = new TextEncoder().encode(jsonStr);
@@ -1079,7 +1091,6 @@
     }
 
     function loadInitialState() {
-      // 1. 優先檢查網址 hash 是否帶有分享狀態 (#state=...)
       const hash = window.location.hash || '';
       if (hash.startsWith('#state=')) {
         const encoded = hash.slice('#state='.length);
@@ -1095,7 +1106,6 @@
         }
       }
 
-      // 2. 讀取本機儲存
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
@@ -1116,7 +1126,6 @@
         showToast('提示：照片較多，建議定期點「同步 / 備份」匯出 JSON 保存！');
       }
 
-      // 更新網址 hash（若長度合理）
       const encoded = encodeStateToBase64(appState);
       if (encoded && encoded.length < 32000) {
         try {
@@ -1126,7 +1135,6 @@
         }
       }
 
-      // 若已連線 Firebase 雲端房間，則同步寫入雲端
       if (!isApplyingRemoteUpdate && activeCloudRoomId) {
         pushStateToCloudRoom();
       }
@@ -1141,7 +1149,6 @@
       return MEMBER_THEMES.find((t) => t.id === themeId) || MEMBER_THEMES[0];
     }
 
-    // 彙整四位成員的所有非空白團體提案（最多 20 項）或個人提案（最多 20 項）
     function getAllProposalsByType(type) {
       const items = [];
       appState.members.forEach((member) => {
@@ -1164,14 +1171,13 @@
       return items;
     }
 
-    // 計算某張 3x3 賓果盤目前已完成的連線數與連線格索引
     function calculateBingoLines(board) {
       const completedLines = [];
       const lineCellSet = new Set();
 
       BINGO_LINES.forEach((line) => {
         const allDone = line.every((idx) => {
-          if (idx === CENTER_CELL_INDEX) return true; // 中間 2027 新年快樂固定算達成
+          if (idx === CENTER_CELL_INDEX) return true;
           const cell = board[idx];
           return cell && cell.completed === true;
         });
@@ -1187,7 +1193,6 @@
       };
     }
 
-    // 計算某位成員目前外圍 8 格已選入的團體與個人數量
     function countSelectedTypesOnBoard(board) {
       let groupCount = 0;
       let personalCount = 0;
@@ -1243,7 +1248,6 @@
       const member = getCurrentMember();
       const existingIdx = member.board.findIndex((cell, idx) => idx !== CENTER_CELL_INDEX && cell && cell.id === proposal.id);
 
-      // 若已在盤面上，則移除
       if (existingIdx !== -1) {
         member.board[existingIdx] = null;
         selectedSwapCellIndex = null;
@@ -1252,7 +1256,6 @@
         return;
       }
 
-      // 檢查該類型（團體或個人）是否已達 4 項上限
       const { groupCount, personalCount } = countSelectedTypesOnBoard(member.board);
       if (proposal.type === 'group' && groupCount >= 4) {
         showToast('團體目標已選滿 4 項！請先取消其中一項再換選。');
@@ -1263,7 +1266,6 @@
         return;
       }
 
-      // 找第一個空的外圍格子填入
       const emptyIdx = member.board.findIndex((cell, idx) => idx !== CENTER_CELL_INDEX && cell === null);
       if (emptyIdx === -1) {
         showToast('外圍 8 格已全部填滿！');
@@ -1350,7 +1352,6 @@
 
       const preferredId = getPreferredViewerMemberId();
       const isDeviceLocked = hasBoundDeviceMember();
-      // 將這台裝置設為「我」的成員排在第一個顯示，其餘成員依原本順序接在後面
       const orderedEntries = appState.members
         .map((member, idx) => ({ member, idx }))
         .sort((a, b) => {
@@ -1391,10 +1392,10 @@
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-sm font-extrabold text-morandi-ink truncate">${escapeHtml(member.name)}</span>
                     ${
-                      isViewerSelf
-                        ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${theme.bg} ${theme.text}">${isDeviceLocked ? '🔒 我（已綁定）' : '我'}</span>`
-                        : isDeviceLocked
-                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cream-100 text-morandi-muted">唯讀</span>`
+                      isDeviceLocked
+                        ? isViewerSelf
+                          ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${theme.bg} ${theme.text}">🔒 我（已綁定）</span>`
+                          : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cream-100 text-morandi-muted">唯讀</span>`
                         : `<button
                             type="button"
                             onclick="event.stopPropagation(); setPreferredViewerMember('${member.id}')"
@@ -1458,7 +1459,6 @@
         btnPropose.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 text-morandi-muted hover:text-morandi-ink';
       }
 
-      // 控制唯讀模式下隱藏編輯專用操作按鈕
       const btnSampleGroup = document.getElementById('btn-sample-group');
       const btnSamplePersonal = document.getElementById('btn-sample-personal');
       const selectStageActions = document.getElementById('select-stage-actions');
@@ -1591,7 +1591,6 @@
       const completedCount = member.board.filter((c, i) => i === CENTER_CELL_INDEX || (c && c.completed)).length;
       const outerFilledCount = member.board.filter((c, i) => i !== CENTER_CELL_INDEX && c !== null).length;
 
-      // 模式提示橫幅
       const banner = document.getElementById('mode-helper-banner');
       const editBtn = document.getElementById('mode-edit-btn');
       const checkinBtn = document.getElementById('mode-checkin-btn');
@@ -1608,7 +1607,6 @@
         editBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-morandi-muted hover:text-morandi-ink';
       }
 
-      // 卡片標題與大頭貼
       const avatarBox = document.getElementById('card-avatar-box');
       avatarBox.className = `w-12 h-12 rounded-2xl overflow-hidden ${theme.bg} border-2 border-white shadow-card flex items-center justify-center text-2xl shrink-0`;
       avatarBox.innerHTML = member.customAvatar
@@ -1619,7 +1617,6 @@
       document.getElementById('card-lines-badge').textContent = `${lines.length} 連線`;
       document.getElementById('card-completed-badge').textContent = `完成 ${completedCount} / 9 格（含中央祝福）`;
 
-      // 渲染 3x3 九宮格
       const grid = document.getElementById('bingo-grid-3x3');
       grid.innerHTML = member.board
         .map((cell, idx) => renderSingleBoardCell(cell, idx, lineCells.has(idx), isEditable))
@@ -1629,7 +1626,6 @@
     }
 
     function renderSingleBoardCell(cell, idx, isPartOfLine, isEditable = true) {
-      // 中央索引 4：固定「2027新年快樂」不可移除與更換
       if (idx === CENTER_CELL_INDEX) {
         return `
           <div
@@ -1648,7 +1644,6 @@
         `;
       }
 
-      // 尚未放入目標的空格
       if (!cell) {
         const isSwapTarget = isEditable && selectedSwapCellIndex === idx;
         return `
@@ -1681,7 +1676,6 @@
               : 'border-cream-200 bg-white hover:border-cream-300'
           } ${isPartOfLine ? 'bingo-cell-line' : ''}"
         >
-          <!-- 若已上傳達成照片，作為背景圖並加上柔和遮罩確保文字清晰 -->
           ${
             hasPhoto
               ? `<img src="${cell.photoDataUrl}" alt="" class="absolute inset-0 w-full h-full object-cover" />
@@ -1689,7 +1683,6 @@
               : ''
           }
 
-          <!-- 頂部標籤列（團體 / 個人） -->
           <div class="relative z-10 flex items-center justify-between gap-1">
             <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
               hasPhoto
@@ -1710,7 +1703,6 @@
             }
           </div>
 
-          <!-- 中央目標文字 -->
           <div class="relative z-10 my-auto py-1 text-center">
             <p class="text-xs sm:text-[13px] font-bold leading-snug line-clamp-3 ${
               hasPhoto ? 'text-white drop-shadow-xs' : 'text-morandi-ink'
@@ -1724,7 +1716,6 @@
             }
           </div>
 
-          <!-- 右下角操作小鈕（排盤模式可移除；打卡模式可直接上傳達成照片或開細節彈窗） -->
           ${
             isEditable && appState.boardMode === 'edit'
               ? `<button
@@ -1939,7 +1930,6 @@
       const member = getCurrentMember();
       const cell = member.board[idx];
 
-      // 模式 A：排盤編輯（點兩格交換位置；若點空格則引導到挑選池）
       if (appState.boardMode === 'edit') {
         if (selectedSwapCellIndex === null) {
           if (!cell) {
@@ -1965,7 +1955,6 @@
         return;
       }
 
-      // 模式 B：2027 打卡連線（點格子直接切換「已達成」印章狀態，方便快速打卡）
       if (!cell) {
         showToast('此格尚未排入目標，請先切回「排盤交換位置」選入 4+4 目標！');
         return;
@@ -1996,7 +1985,6 @@
       renderAll();
     }
 
-    // 快速上傳單一格子達成照片（免進彈窗一鍵選圖）
     let quickPhotoTargetIdx = null;
     function triggerQuickCellPhotoUpload(idx) {
       if (idx === CENTER_CELL_INDEX) return;
@@ -2050,7 +2038,6 @@
       document.getElementById('edit-member-name-input').value = member.name;
       updateEditAvatarPreview();
 
-      // 產生動物 Emoji 按鈕
       document.getElementById('emoji-picker-row').innerHTML = AVATAR_EMOJIS.map(
         (emo) => `
           <button
@@ -2065,7 +2052,6 @@
         `
       ).join('');
 
-      // 產生色票按鈕
       document.getElementById('theme-picker-row').innerHTML = MEMBER_THEMES.map(
         (t) => `
           <button
@@ -2207,7 +2193,7 @@
       if (!file) return;
       compressImageFile(file, 480, 0.78).then((dataUrl) => {
         tempCheckinPhoto = dataUrl;
-        tempCheckinCompleted = true; // 上傳達成照片時自動標記為已達成
+        tempCheckinCompleted = true;
         if (!document.getElementById('checkin-date-input').value) {
           const now = new Date();
           document.getElementById('checkin-date-input').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -2285,11 +2271,9 @@
       canvas.height = height;
       const ctx = canvas.getContext('2d');
 
-      // 背景底色
       ctx.fillStyle = '#FDFBF7';
       ctx.fillRect(0, 0, size, height);
 
-      // 外框卡片
       roundRect(ctx, 48, 48, size - 96, height - 96, 44);
       ctx.fillStyle = '#F7F3EB';
       ctx.fill();
@@ -2297,7 +2281,6 @@
       ctx.strokeStyle = '#EFE8DC';
       ctx.stroke();
 
-      // 頂部標題與大頭貼區域
       ctx.fillStyle = theme.lightHex;
       roundRect(ctx, 92, 92, 96, 96, 28);
       ctx.fill();
@@ -2328,7 +2311,6 @@
       ctx.font = '24px "Noto Sans TC", sans-serif';
       ctx.fillText(`好友圈 3×3 賓果挑戰・目前達成 ${lines.length} 條連線`, 212, 178);
 
-      // 繪製 3x3 格子
       const gridStartX = 92;
       const gridStartY = 230;
       const gap = 24;
@@ -2371,7 +2353,6 @@
           continue;
         }
 
-        // 若有達成照片則鋪底
         if (cell.photoDataUrl) {
           const photoImg = await loadImageAsync(cell.photoDataUrl);
           if (photoImg) {
@@ -2385,7 +2366,6 @@
           }
         }
 
-        // 類型標籤
         ctx.textAlign = 'left';
         ctx.fillStyle = cell.photoDataUrl ? '#FFFFFF' : cell.type === 'group' ? '#789284' : '#C99B63';
         ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
@@ -2397,14 +2377,12 @@
           ctx.fillText('已達成 ✓', x + cellSize - 20, y + 38);
         }
 
-        // 自動換行繪製目標文字
         ctx.textAlign = 'center';
         ctx.fillStyle = cell.photoDataUrl ? '#FFFFFF' : '#3C3A36';
         ctx.font = 'bold 26px "Noto Sans TC", sans-serif';
         drawWrappedText(ctx, cell.text, x + cellSize / 2, y + cellSize / 2 - 6, cellSize - 40, 34);
       }
 
-      // 底部水印
       ctx.textAlign = 'center';
       ctx.fillStyle = '#7D786F';
       ctx.font = '22px "Noto Sans TC", sans-serif';
@@ -2462,6 +2440,21 @@
 
       const roomLabel = document.getElementById('share-cloud-room-label');
       roomLabel.textContent = activeCloudRoomId ? `雲端房間：${activeCloudRoomId}` : '';
+
+      const bindStatus = document.getElementById('device-binding-status');
+      const unbindBtn = document.getElementById('btn-unbind-device');
+      if (bindStatus && unbindBtn) {
+        if (hasBoundDeviceMember()) {
+          const owner = appState.members.find((m) => m.id === getPreferredViewerMemberId());
+          bindStatus.textContent = `目前裝置綁定：${owner ? owner.name : '已綁定'}`;
+          unbindBtn.disabled = false;
+          unbindBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        } else {
+          bindStatus.textContent = '目前裝置綁定：尚未綁定';
+          unbindBtn.disabled = true;
+          unbindBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+      }
 
       try {
         const savedPref = JSON.parse(localStorage.getItem(CLOUD_PREF_KEY) || '{}');
@@ -2546,14 +2539,38 @@
       showToast('已重設為全新空白賓果盤！');
     }
 
-    // 解析使用者貼上的 Firebase 設定（支援完整 JSON 或物件文字）
+    // 解除這台裝置的綁定（需點兩次確認，避免誤觸）
+    let unbindConfirmPending = false;
+    function confirmUnbindDevice() {
+      if (!hasBoundDeviceMember()) {
+        showToast('這台裝置目前還沒有綁定成員喔！');
+        return;
+      }
+      if (!unbindConfirmPending) {
+        unbindConfirmPending = true;
+        showToast('確定要忘記這台裝置的綁定嗎？請再點一次按鈕確認！');
+        setTimeout(() => {
+          unbindConfirmPending = false;
+        }, 4000);
+        return;
+      }
+      unbindConfirmPending = false;
+      try {
+        localStorage.removeItem(VIEWER_MEMBER_PREF_KEY);
+      } catch (e) {
+        // 忽略存取限制
+      }
+      closeModal('modal-share');
+      renderAll();
+      showToast('已解除這台裝置的綁定！現在可以重新點選「設為我」囉。');
+    }
+
     function parseFlexibleFirebaseConfig(rawText) {
       const trimmed = (rawText || '').trim();
       if (!trimmed) return null;
       try {
         return JSON.parse(trimmed);
       } catch (e) {
-        // 嘗試解析無引號 key 的 JS 物件格式
         const extract = (key) => {
           const m = trimmed.match(new RegExp(`${key}\\s*:\\s*["']([^"']+)["']`));
           return m ? m[1] : '';
@@ -2610,7 +2627,6 @@
       let configObj = null;
       let roomId = '';
 
-      // 優先讀取環境注入變數，其次讀取使用者於彈窗儲存的雲端房間設定
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         try {
           configObj = JSON.parse(__firebase_config);
@@ -2682,7 +2698,6 @@
             try {
               const incoming = JSON.parse(data.payload);
               isApplyingRemoteUpdate = true;
-              // 保留本機目前正在看的成員頁籤與畫面模式，不被夥伴切換頁籤蓋過去
               const localViewerMemberId = getPreferredViewerMemberId();
               const localActiveMemberId = (appState.members[appState.currentMemberIndex] || {}).id || localViewerMemberId;
               const localMainView = appState.mainView;
